@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17 */6 * * *' # every six hours, so that the activity card and its repository count below follow the account
+    - cron: '17 * * * *' # every hour, so that the activity card and its repository count below follow the account; GitHub starts scheduled jobs late and skips some (with a six-hour setting the measured gaps were 10 to 29 hours), so a repository that is published or removed also starts this workflow by hand (gh workflow run pages.yml)
   workflow_dispatch:
 
 permissions:
