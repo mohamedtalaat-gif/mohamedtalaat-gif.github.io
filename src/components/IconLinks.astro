@@ -13,7 +13,7 @@ const items = profiles;
 <ul class={`iconlinks iconlinks--${layout}`}>
   {items.map((i) => (
     <li>
-      <a class="iconlink" href={i.href} title={i.label} aria-label={i.label} rel={i.icon === 'mail' ? undefined : 'me noopener'}>
+      <a class="iconlink" href={i.href} title={i.label} aria-label={i.label} rel={i.icon === 'mail' ? undefined : 'me noopener noreferrer'} target={i.icon === 'mail' ? undefined : '_blank'}>
         <Icon name={i.icon} />
         {layout === 'list' && <span>{i.label}</span>}
       </a>

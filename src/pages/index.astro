@@ -23,12 +23,12 @@ const latest = news.slice(0, 5);
         <p>{person.tagline}</p>
       </div>
       <nav class="dock" aria-label="Profiles">
-        <a href="/profile/" class="dock__item" aria-label="Profile">
+        <a href="/profile/" class="dock__item" aria-label="Profile" target="_blank" rel="noopener noreferrer">
           <img class="dock__avatar dock__avatar--dark" src="/img/avatar-bw.webp" alt="" width="640" height="640" />
           <img class="dock__avatar dock__avatar--light" src="/img/avatar-color.webp" alt="" width="640" height="640" />
         </a>
         {profiles.filter((x) => x.icon !== 'mail').map((x) => (
-          <a href={x.href} class="dock__item" aria-label={x.label} title={x.label}><Icon name={x.icon} /></a>
+          <a href={x.href} class="dock__item" aria-label={x.label} title={x.label} target="_blank" rel="me noopener noreferrer"><Icon name={x.icon} /></a>
         ))}
       </nav>
     </Fragment>

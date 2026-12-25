@@ -77,7 +77,7 @@ class GhActivity extends HTMLElement {
     load(this.user, this.include).then((d) => this.render(d)).catch((e) => this.fail(e));
   }
   fail(e) {
-    this.root.querySelector('.card').innerHTML = `<header><a href="https://github.com/${esc(this.user)}">github.com/${esc(this.user)}</a></header><p class="err">The GitHub API did not answer (${esc(e.message.slice(0, 40))}). Visit the profile for the live activity.</p>`;
+    this.root.querySelector('.card').innerHTML = `<header><a target="_blank" rel="noopener noreferrer" href="https://github.com/${esc(this.user)}">github.com/${esc(this.user)}</a></header><p class="err">The GitHub API did not answer (${esc(e.message.slice(0, 40))}). Visit the profile for the live activity.</p>`;
   }
   render(d) {
     const total = d.weeks.reduce((a, b) => a + b, 0);
@@ -119,7 +119,7 @@ class GhActivity extends HTMLElement {
 
     const alt = d.weeks.map((v, i) => `${weekStart(d, i)}: ${v}`).join('; ');
     this.root.querySelector('.card').innerHTML = `
-      <header><a href="https://github.com/${esc(d.user)}">github.com/${esc(d.user)}</a>
+      <header><a target="_blank" rel="noopener noreferrer" href="https://github.com/${esc(d.user)}">github.com/${esc(d.user)}</a>
         <span class="totals">${this.show.includes('commits') ? `<span><strong>${total}</strong> commits in ${d.year}</span>` : ''}${this.show.includes('repos') ? `<span><strong>${d.repos.length}</strong> repositories</span>` : ''}${this.show.includes('stars') ? `<span><strong>${stars}</strong> stars</span>` : ''}</span></header>
       <h4>Spectrum of Commits</h4>
       <div class="spec" tabindex="0" role="group" aria-label="Spectrum of Commits; use the arrow keys, the wheel or a drag to move through the months">
@@ -212,8 +212,9 @@ class GhActivity extends HTMLElement {
       const show = () => (tip.innerHTML = `<strong>${esc(rep.name)}</strong> (${esc(rep.language)}): ${esc(about)}. ${rep.commits} commits in ${d.year}, ${rep.stars} star${rep.stars === 1 ? '' : 's'}, last push ${esc(rep.pushed.slice(0, 10))}.`);
       a.addEventListener('pointerenter', show);
       a.addEventListener('focus', show);
-      a.addEventListener('click', () => (location.href = rep.url));
-      a.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.href = rep.url; });
+      const open = () => window.open(rep.url, '_blank', 'noopener,noreferrer'); // the repository opens in a new tab
+      a.addEventListener('click', open);
+      a.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
     });
     this.root.querySelectorAll('.chip').forEach((c) =>
       c.addEventListener('click', () => {

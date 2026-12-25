@@ -110,6 +110,7 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
       </footer>
     )}
     <script>
+      import '../scripts/new-tab.js';
       const root = document.documentElement;
       document.getElementById('theme-btn')?.addEventListener('click', () => {
         const next = root.dataset.theme === 'light' ? 'dark' : 'light';
