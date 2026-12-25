@@ -1,0 +1,81 @@
+---
+import { STAGE, HEAD, WHEEL, BOX, assign, state, transform, wheel } from '../lib/orbit';
+import { motifs, tip, light } from '../lib/motifs';
+import '../styles/hero.css';
+
+// The opening of every page: the ink portrait with a field of molecules around the head (a wheel that turns behind it and bodies that
+// circle across it), the page's own scene at the left, and a title that is typed as at a terminal. Under the title of every page but the
+// home page is a row of icons, one for each section of the page, which scripts/hero-jump.ts fills from the section headings.
+// The page puts its own scene in the default slot. Only the home page has a name, the profile links, and the `foot` slot.
+type Scheme = 'home' | 'news' | 'blog' | 'publications' | 'activities' | 'dev' | 'lab' | 'profile';
+interface Props {
+  scheme: Scheme;
+  title?: string;
+}
+const { scheme, title } = Astro.props;
+
+// each page deals the motifs from another place, so that no two pages show the same arrangement
+const shift = ['home', 'news', 'blog', 'publications', 'activities', 'dev', 'lab', 'profile'].indexOf(scheme) * 5;
+const ids = motifs.map((m) => m.id);
+const bodies = assign(ids, shift).map((b) => ({ ...b, tip: tip(motifs.find((m) => m.id === b.id)!) }));
+const start = bodies.map((b) => ({ ...b, s: state(b, 0) }));
+const rings = wheel(ids, shift, light());
+const home = scheme === 'home';
+const use = (b: (typeof start)[number]) => (
+  `<use class="t${b.tone}" data-b="${start.indexOf(b)}" data-m="${b.id}" href="/art/motifs.svg#m-${b.id}" x="${-BOX / 2}" y="${-BOX / 2}" width="${BOX}" height="${BOX}" transform="${transform(b.s)}" opacity="${b.s.opacity.toFixed(2)}"/>`
+);
+---
+
+<section class={`hero hero--${scheme}`} data-scheme={scheme} aria-label={home ? 'Introduction' : `${title}: opening`}>
+  <div class="hero__scene">
+    <slot />
+  </div>
+
+  <div class="hero__stage" id="stage">
+    <svg class="orbits orbits--wheel" viewBox={`0 0 ${STAGE.w} ${STAGE.h}`} aria-hidden="true">
+      <g class="wheel">
+        {rings.map((cells, k) => (
+          <g class="wheel__ring" data-dir={WHEEL[k].dir} style={`--p:${WHEEL[k].period}s;--steps:${WHEEL[k].period * 15};opacity:${WHEEL[k].alpha}`}>
+            {cells.map((c) => (
+              <use class={`t${c.tone}`} href={`/art/motifs.svg#m-${c.id}`} x={c.x.toFixed(1)} y={c.y.toFixed(1)} width={c.size.toFixed(1)} height={c.size.toFixed(1)} transform={`rotate(${c.turn} ${(c.x + c.size / 2).toFixed(1)} ${(c.y + c.size / 2).toFixed(1)})`} />
+            ))}
+          </g>
+        ))}
+      </g>
+    </svg>
+    <svg class="orbits orbits--back" viewBox={`0 0 ${STAGE.w} ${STAGE.h}`} aria-hidden="true">
+      <g id="back" set:html={start.filter((b) => !b.s.front).map(use).join('')} />
+    </svg>
+    <img class="hero__ghost ghost-dark" src="/img/ink-dark.webp" alt="" width="820" height="1228" />
+    <img class="hero__ghost ghost-light" src="/img/ink-light.webp" alt="" width="820" height="1228" />
+    <svg class="orbits orbits--front" viewBox={`0 0 ${STAGE.w} ${STAGE.h}`} aria-hidden="true">
+      <g id="front" set:html={start.filter((b) => b.s.front).map(use).join('')} />
+      <g id="hit">{start.map((b) => (<circle class="hit" data-b={start.indexOf(b)} data-m={b.id} data-tip={b.tip} r={BOX * 0.42} transform={`translate(${b.s.x.toFixed(1)} ${b.s.y.toFixed(1)})`} />))}</g>
+    </svg>
+  </div>
+  <p class="orbit-tip" id="orbit-tip" role="status"></p>
+  <script type="application/json" id="orbit-data" set:html={JSON.stringify({ bodies, head: HEAD })}></script>
+
+  {title && (
+    <h1 class="hero__heading" id="hero-heading" style={`--n:${title.length + 2.5}`}>
+      <span class="sr-only">{title}</span>
+      <span class="hero__line" aria-hidden="true">
+        <span class="hero__full"><span class="hero__chevron"></span>{title}</span>
+        <span class="hero__live">
+          <svg class="hero__chevron" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M2 2 10 10 2 18" /></svg>
+          <span class="hero__typed" data-text={title}>{title}</span><span class="hero__caret"></span>
+        </span>
+      </span>
+    </h1>
+  )}
+  {title && <nav class="hero__jump" id="hero-jump" aria-label="Sections of this page" hidden></nav>}
+  <slot name="foot" />
+
+  <button type="button" class="btn hero__pause" id="pause" aria-pressed="false">Pause motion</button>
+</section>
+
+<script>
+  import '../scripts/hero-field';
+  import '../scripts/hero-type';
+  import '../scripts/hero-jump';
+</script>

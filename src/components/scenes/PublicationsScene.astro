@@ -1,0 +1,14 @@
+---
+// The papers and the archived software as large notes, with the posts, validation reports, and tools that share their words around them.
+// The walker reads the publications; the small notes light up as its links.
+import { publications } from '../../data/publications';
+import { posts } from '../../lib/posts';
+import { reports } from '../../data/reports';
+import { tools } from '../../data/tools';
+import { publicationsGraph } from '../../lib/scene-graphs.js';
+import GraphScene from './GraphScene.astro';
+
+const data = publicationsGraph({ publications, posts, reports, tools });
+---
+
+<GraphScene id="graph-pubs" data={data} label={`${publications.length} publications with the posts, reports, and tools that are linked to them`} note={`${publications.length} publications. The small circles are the posts, reports, and tools that share their words; hover one to read it.`} />

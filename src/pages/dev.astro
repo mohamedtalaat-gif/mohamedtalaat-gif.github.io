@@ -2,7 +2,13 @@
 import Base from '../layouts/Base.astro';
 import Section from '../components/Section.astro';
 import Toc from '../components/Toc.astro';
-import { repos, links } from '../data/site';
+import Hero from '../components/Hero.astro';
+import DevScene from '../components/scenes/DevScene.astro';
+import { links } from '../data/site';
+import { tools } from '../data/tools';
+import { latestReleases } from '../data/releases';
+import CiteBox from '../components/CiteBox.astro';
+import { citeTool } from '../lib/cite.js';
 
 const modules = import.meta.glob('../content/blog/*.md', { eager: true }) as Record<string, any>;
 const posts = Object.entries(modules)
@@ -48,51 +54,14 @@ const contributions = [
   },
 ];
 
-const tools = [
-  ...repos.map((r) => ({ name: r.name, href: r.href, text: r.text, status: 'Released', kind: r.tags.includes('marimo') ? 'Notebook' : 'Python', license: r.license })),
-  {
-    name: 'gh-spectrum',
-    href: 'https://github.com/mohamedtalaat-gif/gh-spectrum',
-    text: 'The GitHub activity card above, as a dependency-free web component: a spectrum of commits for the year so far, repositories as atoms.',
-    status: 'Released',
-    kind: 'Web',
-    license: 'MIT',
-  },
-  {
-    name: 'pose-overlay',
-    href: 'https://github.com/mohamedtalaat-gif/pose-overlay',
-    text: 'The pose viewer of this site as a web component: overlays a predicted ligand on a reference structure and measures the metal–donor distance in each from the coordinates.',
-    status: 'Released',
-    kind: 'Web',
-    license: 'MIT',
-  },
-  {
-    name: 'cg-assembly-player',
-    href: 'https://github.com/mohamedtalaat-gif/cg-assembly-player',
-    text: 'The assembly player of this site as a web component: replays a coarse-grained trajectory with aggregate size and radial profile beside it.',
-    status: 'Released',
-    kind: 'Web',
-    license: 'MIT',
-  },
-  {
-    name: 'validation-report-kit',
-    href: 'https://github.com/mohamedtalaat-gif/validation-report-kit',
-    text: 'The report pages of the validation section as a command-line tool: one JSON file becomes a hub with counters and a page per report, with five SVG chart types.',
-    status: 'Released',
-    kind: 'Node',
-    license: 'MIT',
-  },
-];
 const filters = ['All', 'Python', 'Notebook', 'Web', 'Node'];
 ---
 
-<Base title="Dev" description="Open-source cheminformatics, validation, and visualisation code for drug design and delivery by Muhammad Talaat.">
-  <div class="page page--toc">
+<Base over title="Dev" description="Open-source cheminformatics, validation, and visualisation code for drug design and delivery by Muhammad Talaat.">
+  <Hero scheme="dev" title="Dev"><DevScene /></Hero>
+  <div class="page">
+    <div class="page--toc">
     <div>
-      <h1>Dev</h1>
-      <p class="page__lede">
-        Open-source cheminformatics, validation, and visualisation code for drug design and delivery, released with tests, audits, and licences.
-      </p>
 
       <Section id="environment" icon="terminal" title="Dev environment">
         <ul class="rows">
@@ -160,6 +129,7 @@ const filters = ['All', 'Python', 'Notebook', 'Web', 'Node'];
                 <h3><a href={t.href}>{t.name}</a></h3>
                 <p>{t.text}</p>
                 <p><span class="tag">{t.kind}</span>{t.license && <span class="tag">{t.license}</span>}</p>
+                <CiteBox compact plain={citeTool(t).plain} bibtex={citeTool(t).bibtex} />
               </div>
             </li>
           ))}
@@ -167,7 +137,15 @@ const filters = ['All', 'Python', 'Notebook', 'Web', 'Node'];
         <p><a href={links.github}>All repositories on GitHub</a></p>
       </Section>
     </div>
-    <Toc items={toc} />
+    <Toc items={toc}>
+      <p class="rail__h">Latest releases</p>
+      <ul class="rail__rel">
+        {latestReleases(5).map((r) => (
+          <li><a href={r.href}>{r.name}</a><span>{r.tag}</span><time datetime={r.date}>{r.date}</time></li>
+        ))}
+      </ul>
+    </Toc>
+  </div>
   </div>
 </Base>
 
@@ -188,7 +166,7 @@ const filters = ['All', 'Python', 'Notebook', 'Web', 'Node'];
   .tool i { font-style: normal; font-weight: 600; font-size: 0.85rem; width: 1.8rem; height: 1.8rem; display: grid; place-items: center; border-radius: 6px; background: color-mix(in srgb, var(--n) 22%, transparent); color: var(--text); }
   .tool:hover { border-color: var(--fe); transform: translateY(-2px) rotate(-1.2deg); }
   .tool:hover i { animation: pop 0.45s cubic-bezier(.3, 1.6, .5, 1); }
-  gh-activity { --ghs-text: var(--text); --ghs-muted: var(--muted); --ghs-rule: var(--rule); --ghs-accent: var(--n); --ghs-flag-bg: var(--bg); --ghs-hot: var(--fe); --ghs-font: var(--font-ui); max-width: 44rem; }
+  gh-activity { --ghs-text: var(--text); --ghs-muted: var(--muted); --ghs-rule: var(--rule); --ghs-accent: var(--n); --ghs-flag-bg: var(--bg); --ghs-hot: var(--fe); --ghs-font: var(--font-ui); display: block; max-width: min(44rem, 100%); overflow-x: auto; }
   #tool-list .row[hidden] { display: none; }
 </style>
 

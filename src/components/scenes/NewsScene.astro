@@ -1,0 +1,14 @@
+---
+// Every item of the News page as a note, linked to the items it shares words with and to the previous item of its kind, between the links alone
+// and the time axis. The feed is computed from the posts, activities, courses, and reports (src/lib/feed.ts), so a new entry is a new note.
+import { news } from '../../lib/feed';
+import { posts } from '../../lib/posts';
+import { newsGraph } from '../../lib/scene-graphs.js';
+import GraphScene from './GraphScene.astro';
+
+const data = newsGraph(news, posts);
+const first = data.nodes.length ? news.map((i) => i.date).sort()[0] : '';
+const last = data.nodes.length ? news.map((i) => i.date).sort().at(-1) : '';
+---
+
+<GraphScene id="graph-news" data={data} label={`${news.length} items of the News page as linked notes, between a graph of their links and a time axis`} note={`${news.length} items from ${first} to ${last}${data.yearOnly ? `; a hollow circle is dated only by year` : ''}.`} />

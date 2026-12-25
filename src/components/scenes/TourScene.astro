@@ -1,0 +1,172 @@
+---
+// A tour of this page's experiments: ligand complexes turning in their pockets with the measured contacts (my three structures, then the released
+// crystal structures whose ligand binds the heme iron) and coarse-grained runs of surfactants coming together. The stages are listed by
+// src/lib/tour.js from the data, and every number comes from the coordinate files or from the run.
+import Cap from './Cap.astro';
+import { tourStages } from '../../lib/tour.js';
+
+const stages = tourStages();
+---
+
+<div class="scene tour" id="tour">
+  <div class="tour__view">
+    <p class="tour__name" id="tour-name" aria-live="polite"><b></b> <i></i></p>
+    <ol class="tour__dots" aria-hidden="true">{stages.map(() => <li></li>)}</ol>
+    <canvas class="tour__canvas" id="tour-canvas" role="img" aria-label="A ligand turning in its pocket with the measured contacts as dashed lines, and a run of surfactant molecules coming together"></canvas>
+  </div>
+  <Cap />
+  <script type="application/json" id="tour-data" set:html={JSON.stringify({ stages })}></script>
+</div>
+
+<style is:global>
+  .tour { display: flex; flex-direction: column; }
+  .tour__view { position: relative; width: 100%; flex: 1; min-height: 14rem; }
+  .tour__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tour__name { position: absolute; left: 0; top: 0; z-index: 1; margin: 0; max-width: calc(100% - 9.5rem); font-size: 1.1rem; line-height: 1.2; pointer-events: none; transition: opacity 0.5s; }
+  .tour__name b { font-weight: 600; }
+  .tour__name i { font-style: normal; color: var(--muted); }
+  .tour__name.is-off { opacity: 0; }
+  .tour__dots { position: absolute; right: 0; top: 0.35rem; z-index: 1; display: flex; gap: 0.35rem; list-style: none; margin: 0; padding: 0; pointer-events: none; }
+  .tour__dots li { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: color-mix(in srgb, var(--muted) 50%, transparent); transition: background 0.4s, transform 0.4s; }
+  .tour__dots li.is-on { background: var(--m-in); transform: scale(1.4); }
+  .tour .cap { min-height: 4.6rem; }
+  /* on a phone the ten dots take a line of their own above the name, and the picture starts below both */
+  @media (max-width: 46rem) {
+    .tour__dots { left: 0; right: auto; top: 0.1rem; }
+    .tour__name { top: 1.15rem; max-width: 100%; font-size: 1rem; }
+    .tour .tour__canvas { top: 3.9rem; height: calc(100% - 3.9rem); }
+    .tour .cap { margin-bottom: 0.9rem; }
+  }
+</style>
+
+<script>
+  import { animate, motion } from '../../scripts/motion';
+  import { MolView, palette } from '../../scripts/molview';
+  import type { MDData, PocketData } from '../../scripts/molview';
+  import { caption } from '../../scripts/scene';
+
+  type Stage = { kind: 'pocket'; code: string; released?: boolean } | { kind: 'md'; system: string; name: string };
+  const root = document.getElementById('tour')!;
+  const hero = root.closest<HTMLElement>('.hero')!;
+  const view = new MolView(root.querySelector<HTMLCanvasElement>('#tour-canvas')!);
+  const nameEl = document.getElementById('tour-name')!;
+  const dots = [...root.querySelectorAll<HTMLElement>('.tour__dots li')];
+  const stages = (JSON.parse(document.getElementById('tour-data')!.textContent!) as { stages: Stage[] }).stages;
+  const SECONDS = (st: Stage) => (st.kind === 'md' ? 11 : 8);
+  const pockets: Record<string, PocketData> = {};
+  const runs: Record<string, MDData> = {};
+  const asked = new Set<string>();
+  let stage = 0;
+  let since = 0;
+  let shown = '';
+  let started = false;
+
+  view.pal = palette(hero);
+  document.addEventListener('themechange', () => { view.pal = palette(hero); view.draw(); });
+  new ResizeObserver(() => { view.resize(); view.draw(); }).observe(view.canvas);
+
+  const cur = () => stages[stage];
+  const text = () => {
+    const st = cur();
+    if (st.kind === 'md') {
+      const md = runs[st.system];
+      if (!md) return { title: 'Assembly.', text: `Loading the run of ${st.name}.` };
+      const r = view.mdReadout();
+      return { title: 'Assembly.', text: `A coarse-grained run of ${md.molecules} molecules of ${st.name}, at ${r.ns.toFixed(1)} ns: the largest aggregate holds ${r.largest}.`, href: '/visualization/assembly/', label: 'Assembly player' };
+    }
+    const d = pockets[st.code];
+    if (!d) return { title: '', text: '' };
+    const polar = d.polar.length;
+    const near = d.polar[0] ? `${d.labels[d.atoms[d.polar[0][1]][5]] ?? ''} ${d.polar[0][2].toFixed(2)} Å` : `${d.closest[0][0]} ${d.closest[0][1].toFixed(2)} Å`;
+    const released = !!st.released;
+    const title = released ? `Released structure ${d.code}.` : `${d.name}, ${d.code}.`;
+    if (d.iron) return { title, text: `The nitrogen that binds the iron sits ${d.iron[2].toFixed(2)} Å from it; ${polar} polar ${polar === 1 ? 'contact' : 'contacts'} within 3.5 Å.`, href: released ? '/visualization/poses/' : `/visualization/fe-n/?code=${d.code}`, label: `Fe–N ${d.iron[2].toFixed(2)} Å` };
+    return { title, text: `No metal in this pocket. ${polar} polar ${polar === 1 ? 'contact' : 'contacts'} within 3.5 Å, the closest ${near}; the pocket is cut from the crystal structure.` };
+  };
+  const refresh = () => { const c = text(); const key = JSON.stringify(c); if (key !== shown) { shown = key; caption(root, c); } };
+
+  const ready = (st: Stage) => (st.kind === 'md' ? !!runs[st.system] : !!pockets[st.code]);
+  async function load(st: Stage) {
+    const key = st.kind === 'md' ? `md:${st.system}` : 'released';
+    if (ready(st) || asked.has(key)) return;
+    if (st.kind === 'pocket' && !st.released) return;
+    asked.add(key);
+    try {
+      if (st.kind === 'md') runs[st.system] = (await (await fetch(`/data/md/${st.system}.json`)).json()) as MDData;
+      else Object.assign(pockets, (await (await fetch('/art/hero/pockets-released.json')).json()) as Record<string, PocketData>);
+      if (cur() === st) use();
+      refresh();
+    } catch { asked.delete(key); }
+  }
+  /** the data of a stage is fetched while the one before it is on, so that the tour does not wait */
+  const prefetch = () => { for (const k of [1, 2]) load(stages[(stage + k) % stages.length]); };
+
+  function use() {
+    const st = cur();
+    if (st.kind === 'md') { if (runs[st.system]) view.setMD(runs[st.system]); return; }
+    if (!pockets[st.code]) return;
+    view.setPocket(pockets[st.code]);
+    view.pocketA = 0;
+  }
+  function go(i: number) {
+    stage = i;
+    since = 0;
+    const st = cur();
+    dots.forEach((d, k) => d.classList.toggle('is-on', k === i));
+    nameEl.classList.add('is-off');
+    setTimeout(() => {
+      if (cur() !== st) return;
+      if (st.kind === 'md') {
+        nameEl.querySelector('b')!.textContent = st.name.replace(/^an? /, '').replace(/^./, (c) => c.toUpperCase());
+        nameEl.querySelector('i')!.textContent = 'coarse-grained run';
+      } else {
+        const d = pockets[st.code];
+        nameEl.querySelector('b')!.textContent = d?.name ?? '';
+        nameEl.querySelector('i')!.textContent = d ? `${d.target}, ${d.code}` : '';
+      }
+      nameEl.classList.remove('is-off');
+    }, 380);
+    load(st);
+    use();
+    refresh();
+    prefetch();
+    if (motion.paused) snap();
+  }
+  function snap() {
+    const st = cur();
+    const md = st.kind === 'md';
+    view.flat = 0; view.protein = md ? 0 : 1; view.contacts = 1;
+    view.pocketA = md ? 0 : 1; view.mdA = md && runs[st.system] ? 1 : 0;
+    if (md && runs[st.system]) view.mdF = runs[st.system].frames.length - 1;
+    view.draw();
+  }
+
+  fetch('/art/hero/pockets.json').then((r) => r.json()).then((all: Record<string, PocketData>) => {
+    Object.assign(pockets, all);
+    started = true;
+    view.resize();
+    go(0);
+    view.draw();
+  });
+
+  const smooth = (cur: number, to: number, dt: number) => cur + (to - cur) * (1 - Math.exp(-dt * 4.5));
+  animate(root, (_t, dt) => {
+    if (!started) return;
+    const st = cur();
+    const md = st.kind === 'md' ? runs[st.system] : undefined;
+    since += dt;
+    if (dt) {
+      view.yaw += dt * 0.2;
+      view.pitch = -0.34 + Math.sin(since * 0.35) * 0.12;
+      view.pocketA = smooth(view.pocketA, st.kind === 'md' ? 0 : 1, dt);
+      view.mdA = smooth(view.mdA, md ? 1 : 0, dt);
+      view.contacts = 1;
+      if (md) view.mdF = Math.min(md.frames.length - 1, Math.max(0, (since - 0.8) / 9) * (md.frames.length - 1));
+      // the next stage starts when its data have arrived
+      const next = (stage + 1) % stages.length;
+      if (since > SECONDS(st) && ready(stages[next])) go(next);
+      if (st.kind === 'md') refresh();
+    }
+    view.draw();
+  });
+</script>

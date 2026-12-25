@@ -1,0 +1,498 @@
+---
+// The bench: six instruments named in the Scope table, each drawn with the parts that move, one at a time and large enough to read. The caption cycles
+// through them, and a hover or focus on a name pins its instrument. Nothing here carries a number: the displays and dials are drawings of the part, not readings.
+import Cap from './Cap.astro';
+
+const items = [
+  { name: 'Franz diffusion cell', text: 'A donor chamber sits over a membrane and a stirred receptor. Samples from the side arm show how much drug crosses, and when.' },
+  { name: 'High-pressure homogeniser', text: 'The pre-mix is forced through a narrow valve gap at high pressure, which breaks the droplets into a narrow range of sizes.' },
+  { name: 'Probe sonicator', text: 'A vibrating tip in the liquid makes cavitation bubbles. When they collapse they break up droplets and particles.' },
+  { name: 'HPLC', text: 'High-performance liquid chromatography (HPLC) pumps a liquid through a packed column. Each compound leaves at its own time, and the detector draws a peak for it.' },
+  { name: 'Particle size and zeta potential', text: 'A laser through the cuvette gives the size from how fast the particles jitter. An electric field gives the charge from how fast they drift.' },
+  { name: 'Lyophiliser', text: 'The frozen product dries under vacuum. The ice sublimes and the vapour freezes again on the condenser.' },
+];
+
+// ---- small helpers for the drawings
+const pt = (cx: number, cy: number, r: number, deg: number) => [cx + r * Math.sin((deg * Math.PI) / 180), cy - r * Math.cos((deg * Math.PI) / 180)];
+const dial = (cx: number, cy: number, r: number, n = 11, a0 = -130, a1 = 130) =>
+  Array.from({ length: n }, (_, k) => {
+    const a = a0 + ((a1 - a0) * k) / (n - 1);
+    const [x1, y1] = pt(cx, cy, r - 5, a);
+    const [x2, y2] = pt(cx, cy, r - 1.5, a);
+    return { x1, y1, x2, y2 };
+  });
+const arc = (cx: number, cy: number, r: number, a0: number, a1: number) => {
+  const [x0, y0] = pt(cx, cy, r, a0);
+  const [x1, y1] = pt(cx, cy, r, a1);
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+};
+const bez = (p: number[][], t: number) => {
+  const u = 1 - t;
+  return [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]);
+};
+const f1 = (v: number) => Math.round(v * 10) / 10;
+
+// Franz cell: the cumulative amount that crossed, as a lagged curve; the markers are the samples and lie on it
+const franz = [[272, 118], [318, 120], [330, 60], [384, 46]];
+const franzD = `M${franz[0]}C${franz[1]} ${franz[2]} ${franz[3]}`;
+const franzSamples = [0.18, 0.38, 0.58, 0.78, 1].map((t) => bez(franz, t).map(f1));
+
+// HPLC: three Gaussian peaks on a plot; the trace is drawn at the speed of the cursor (the keyframes are the arc length against x),
+// each coloured band leaves the column at the moment the cursor reaches its peak
+const HX0 = 232, HX1 = 384, HY = 156;
+const hpeaks = [
+  { f: 0.3, h: 56, s: 0.022, w: 11, col: 'var(--fe)' },
+  { f: 0.55, h: 92, s: 0.026, w: 14, col: 'var(--m-in)' },
+  { f: 0.8, h: 46, s: 0.032, w: 18, col: 'hsl(150 62% 52%)' },
+];
+const sig = (f: number) => hpeaks.reduce((a, p) => a + p.h * Math.exp(-((f - p.f) ** 2) / (2 * p.s * p.s)), 0);
+const N = 180;
+const hpts = Array.from({ length: N + 1 }, (_, k) => [HX0 + ((HX1 - HX0) * k) / N, HY - sig(k / N)]);
+const cum = hpts.reduce<number[]>((a, p, k) => (a.push(k ? a[k - 1] + Math.hypot(p[0] - hpts[k - 1][0], p[1] - hpts[k - 1][1]) : 0), a), []);
+const hplcD = 'M' + hpts.map((p) => `${f1(p[0])} ${f1(p[1])}`).join('L');
+const DRAW = 88; // percent of the loop used to draw the trace
+const hplcCss = [
+  `@keyframes b-hp-trace{${Array.from({ length: 41 }, (_, m) => `${f1((DRAW * m) / 40)}%{stroke-dashoffset:${(1 - cum[Math.round((m / 40) * N)] / cum[N]).toFixed(4)};opacity:1}`).join('')}${DRAW + 8}%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}`,
+  `@keyframes b-hp-cur{0%{transform:translateX(0);opacity:1}${DRAW}%{transform:translateX(${HX1 - HX0}px);opacity:1}${DRAW + 3}%{transform:translateX(${HX1 - HX0}px);opacity:0}100%{transform:translateX(0);opacity:0}}`,
+  ...hpeaks.map((p, i) => `@keyframes b-hp-pk${i}{0%,${f1(DRAW * p.f)}%{opacity:0;transform:scale(.2)}${f1(DRAW * p.f + 2)}%{opacity:1;transform:scale(1)}${DRAW + 8}%{opacity:1}100%{opacity:0}}`),
+  ...hpeaks.map((p, i) => `@keyframes b-hp-bd${i}{0%{transform:translateX(0);opacity:1}${f1(DRAW * p.f)}%{transform:translateX(${86 - p.w}px);opacity:1}${f1(DRAW * p.f + 1.5)}%{transform:translateX(${86 - p.w}px);opacity:0}100%{transform:translateX(0);opacity:0}}`),
+].join('\n');
+const hplcTubes = ['M30 56V70', 'M70 56V64H182V122H170', 'M14 130H6V190H14', 'M170 190H182V236H170', 'M14 240H6V262H26'];
+const hplcLed = [{ x: 158, y: 78 }, { x: 158, y: 118 }, { x: 158, y: 166 }, { x: 158, y: 244 }];
+
+// correlogram of the particle-size measurement, a decaying exponential, and the points that are measured on it
+const corr = (x: number) => 270 - 74 * Math.exp(-3.2 * x);
+const corrD = 'M' + Array.from({ length: 41 }, (_, k) => `${f1(30 + (150 * k) / 40)} ${f1(corr(k / 40))}`).join('L');
+const corrDots = [0.04, 0.1, 0.18, 0.28, 0.4, 0.55, 0.72, 0.92].map((x) => [f1(30 + 150 * x), f1(corr(x))]);
+// the distribution of zeta potential: a bell with its mean marked
+const bell = (x: number) => 268 - 82 * Math.exp(-((x - 0.34) ** 2) / (2 * 0.12 * 0.12));
+const bellD = 'M' + Array.from({ length: 61 }, (_, k) => `${f1(222 + (160 * k) / 60)} ${f1(bell(k / 60))}`).join('L');
+
+// lyophiliser: shelves, vials per shelf, and a serpentine condenser coil
+const shelves = [74, 122, 170];
+const coilD = 'M240 62H294Q302 62 302 72Q302 82 294 82H240Q232 82 232 92Q232 102 240 102H294Q302 102 302 112Q302 122 294 122H240Q232 122 232 132Q232 142 240 142H294Q302 142 302 152Q302 162 294 162H252';
+const dryD = 'M338 62C344 62 346 40 352 40S362 38 372 38H392';
+---
+
+<div class="scene bench" id="bench">
+  <svg class="scene__art bench__art" viewBox="0 0 400 290" role="img" aria-label="Six instruments of the wet lab, drawn one at a time with their moving parts">
+    <defs>
+      <linearGradient id="b-glass" x1="0" x2="1" y1="0" y2="0"><stop offset="0" class="s-t" stop-opacity=".22" /><stop offset=".3" class="s-t" stop-opacity=".03" /><stop offset=".72" class="s-t" stop-opacity=".05" /><stop offset="1" class="s-t" stop-opacity=".18" /></linearGradient>
+      <linearGradient id="b-metal" x1="0" x2="1" y1="0" y2="0"><stop offset="0" class="s-m" stop-opacity=".5" /><stop offset=".35" class="s-m" stop-opacity=".16" /><stop offset=".7" class="s-m" stop-opacity=".3" /><stop offset="1" class="s-m" stop-opacity=".55" /></linearGradient>
+      <linearGradient id="b-liq" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="hsl(200 85% 62%)" stop-opacity=".34" /><stop offset="1" stop-color="hsl(212 80% 55%)" stop-opacity=".5" /></linearGradient>
+      <linearGradient id="b-water" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="hsl(195 90% 62%)" stop-opacity=".3" /><stop offset="1" stop-color="hsl(210 85% 52%)" stop-opacity=".5" /></linearGradient>
+      <linearGradient id="b-cream" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="hsl(42 75% 86%)" stop-opacity=".62" /><stop offset="1" stop-color="hsl(38 70% 74%)" stop-opacity=".5" /></linearGradient>
+      <linearGradient id="b-org" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="hsl(38 95% 60%)" stop-opacity=".45" /><stop offset="1" stop-color="hsl(28 90% 50%)" stop-opacity=".6" /></linearGradient>
+      <radialGradient id="b-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="hsl(48 100% 70%)" stop-opacity=".9" /><stop offset="1" stop-color="hsl(48 100% 60%)" stop-opacity="0" /></radialGradient>
+      <clipPath id="b-valve"><circle cx="272" cy="150" r="66" /></clipPath>
+      <clipPath id="b-column"><rect x="50" y="166" width="90" height="16" rx="3" /></clipPath>
+    </defs>
+
+    <!-- 0 Franz diffusion cell on a stirrer, with its water bath and the curve of what crossed -->
+    <g class="bench__item" data-i="0">
+      <rect class="me" x="52" y="240" width="160" height="30" rx="7" />
+      <path class="th" d="M58 249H206" />
+      <circle class="me" cx="80" cy="258" r="6" /><path class="ol" d="M80 253V258" />
+      <circle class="led" cx="190" cy="257" r="2.6" />
+      <rect class="gl" x="4" y="134" width="32" height="64" rx="5" />
+      <path class="wa" d="M5 154q6-4 12 0t12 0t6 0V197H5Z" />
+      <path class="hl" d="M10 140V190" />
+      <path class="tube" d="M36 150H62M36 190H62" /><path class="flow" d="M62 150H36M36 190H62" />
+      <path class="wa ol" d="M98 112H162V122Q190 134 190 172Q190 226 130 230Q70 226 70 172Q70 134 98 122Z" />
+      <rect class="me" x="61" y="145" width="10" height="9" rx="2" /><rect class="me" x="61" y="186" width="10" height="9" rx="2" />
+      <path class="li" d="M106 100V124Q84 136 84 170Q84 214 130 218Q176 214 176 170Q176 136 154 124V100Z" />
+      <path class="acc" d="M106 100V124Q84 136 84 170Q84 214 130 218Q176 214 176 170Q176 136 154 124V100Z" />
+      <path class="gl" d="M106 100V124Q84 136 84 170Q84 214 130 218Q176 214 176 170Q176 136 154 124V100" />
+      <path class="hl" d="M92 150Q90 172 100 196" />
+      <path class="gl" d="M156 114L206 76L214 86L157 124Z" />
+      <path class="li" d="M157 116L204 80L209 87L158 123Z" />
+      <rect class="cr" x="107" y="62" width="46" height="35" />
+      <path class="gl" d="M106 98V44M154 98V44" />
+      <rect class="gl" x="102" y="92" width="56" height="5" rx="1.5" /><rect class="gl" x="102" y="98" width="56" height="5" rx="1.5" />
+      <path class="memb" d="M105 98.5H155" />
+      <rect class="me" x="93" y="89" width="13" height="17" rx="3" /><rect class="me" x="154" y="89" width="13" height="17" rx="3" /><circle class="ol" cx="171" cy="97" r="3.2" />
+      <rect class="me" x="100" y="37" width="60" height="7" rx="2.5" />
+      <path class="hl" d="M110 50V90" />
+      <circle class="dr dr1" cx="118" cy="70" r="2.4" /><circle class="dr dr2" cx="132" cy="66" r="2.4" /><circle class="dr dr3" cx="144" cy="74" r="2.4" /><circle class="dr dr4" cx="124" cy="84" r="2.4" /><circle class="dr dr5" cx="138" cy="88" r="2.4" /><circle class="dr dr6" cx="113" cy="90" r="2.4" />
+      <ellipse class="swirl" cx="130" cy="208" rx="30" ry="6" />
+      <rect class="stir" x="114" y="205" width="32" height="6" rx="3" />
+      <path class="gl" d="M198 150V184Q198 192 206 192H216Q224 192 224 184V150" />
+      <rect class="li vial" x="199" y="150" width="24" height="41" rx="4" />
+      <circle class="sdrop" cx="210" cy="90" r="2.2" />
+      <rect class="frame" x="256" y="18" width="140" height="124" rx="6" />
+      <path class="ol" d="M274 124V32M274 124H386" /><path class="th" d="M274 78H386M330 32V124" />
+      <path class="curve" pathLength="1" d={franzD} />
+      {franzSamples.map((p, i) => (<circle class={`smp smp${i}`} cx={p[0]} cy={p[1]} r="3.4" />))}
+      <text class="tg" x="278" y="30">amount that crossed</text><text class="tg" x="382" y="136" text-anchor="end">time</text>
+      <text class="tg" x="96" y="66" text-anchor="end">donor</text><text class="tg" x="88" y="101" text-anchor="end">membrane</text>
+      <text class="tg tg--c" x="130" y="190">receptor</text><text class="tg" x="190" y="66">side arm</text><text class="tg tg--c" x="20" y="127">bath</text>
+    </g>
+
+    <!-- 1 High-pressure homogeniser: pump, gauge, the valve gap in section, and the product -->
+    <g class="bench__item" data-i="1">
+      <path class="gl" d="M24 18H104L88 70H40Z" />
+      <path class="cr" d="M30 36H98L88 70H40Z" />
+      <path class="th" d="M30 36Q41 33 52 36T75 36T98 36" />
+      <circle class="co co1" cx="46" cy="50" r="4.2" /><circle class="co co2" cx="62" cy="44" r="3.4" /><circle class="co co3" cx="78" cy="54" r="4.6" /><circle class="co co4" cx="58" cy="60" r="3" /><circle class="co co5" cx="88" cy="44" r="3.2" />
+      <path class="hl" d="M30 26L42 64" />
+      <rect class="me" x="59" y="70" width="10" height="36" />
+      <rect class="me" x="26" y="104" width="76" height="98" rx="7" />
+      <rect class="gl" x="45" y="113" width="38" height="80" rx="3" />
+      <rect class="cr" x="46" y="150" width="36" height="42" />
+      <g class="plunger"><rect class="me" x="49" y="119" width="30" height="34" rx="2" /><rect class="me" x="59" y="96" width="10" height="26" /><path class="th" d="M52 128H76M52 136H76" /></g>
+      <circle class="ol" cx="35" cy="196" r="3" /><circle class="ol" cx="93" cy="196" r="3" />
+      <g class="fly" style="transform-origin:64px 244px"><circle class="me" cx="64" cy="244" r="25" /><path class="th" d="M64 221V267M41 244H87M48 228L80 260M80 228L48 260" /><circle class="ol" cx="64" cy="244" r="5" /><circle class="fe-dot" cx="64" cy="224" r="2.6" /></g>
+      <rect class="me" x="102" y="144" width="104" height="12" /><path class="th" d="M104 150H204" />
+      <path class="flow" d="M104 150H206" />
+      <rect class="me" x="146" y="118" width="9" height="28" />
+      <circle class="me gauge" cx="150" cy="96" r="27" /><circle class="face" cx="150" cy="96" r="22" />
+      {dial(150, 96, 22).map((t) => (<line class="th" x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} />))}
+      <path class="zone" d={arc(150, 96, 17, 70, 128)} />
+      <g class="needle"><line class="ol" x1="150" y1="96" x2="150" y2="80" /></g><circle class="ol" cx="150" cy="96" r="2.4" />
+      <path class="hl" d="M132 84Q136 72 148 70" />
+      <circle class="valve-ring" cx="272" cy="150" r="66" />
+      <g clip-path="url(#b-valve)">
+        <rect class="cr cr-in" x="206" y="126" width="56" height="48" /><rect class="cr cr-out" x="290" y="124" width="50" height="52" />
+        <path class="me" d="M200 90H340V126H312L292 145H260L244 130H200Z" /><path class="me" d="M200 210H340V174H312L292 155H260L244 170H200Z" />
+        <path class="impact" d="M328 118Q342 150 328 182" />
+        <circle class="big bg1" cx="214" cy="150" r="5.6" /><circle class="big bg2" cx="214" cy="150" r="5.6" /><circle class="big bg3" cx="214" cy="150" r="5.6" />
+        <circle class="sm" style="--dy:-20px" cx="296" cy="150" r="1.9" /><circle class="sm sm2" style="--dy:-11px" cx="296" cy="150" r="1.9" /><circle class="sm sm3" style="--dy:-3px" cx="296" cy="150" r="1.9" /><circle class="sm sm4" style="--dy:6px" cx="296" cy="150" r="1.9" /><circle class="sm sm5" style="--dy:14px" cx="296" cy="150" r="1.9" /><circle class="sm sm6" style="--dy:22px" cx="296" cy="150" r="1.9" />
+      </g>
+      <circle class="ol" cx="272" cy="150" r="66" />
+      <path class="tube" d="M338 150H364V204" /><path class="flow" d="M338 150H364V204" />
+      <path class="gl" d="M342 210V262Q342 272 352 272H384Q394 272 394 262V210" />
+      <path class="cr cr-fine" d="M343 238H393V262Q393 271 384 271H352Q343 271 343 262Z" />
+      <ellipse class="rip" cx="364" cy="238" rx="6" ry="1.6" /><circle class="fall" cx="364" cy="206" r="2.2" />
+      <path class="hl" d="M349 216V262" />
+      <text class="tg tg--c" x="64" y="12">feed</text><text class="tg tg--c" x="64" y="214">pump</text><text class="tg tg--c" x="150" y="62">pressure</text>
+      <text class="tg tg--c" x="272" y="232">valve gap, in section</text><text class="tg tg--c" x="366" y="284">fine emulsion</text>
+    </g>
+
+    <!-- 2 Probe sonicator in an ice bath -->
+    <g class="bench__item" data-i="2">
+      <rect class="me" x="14" y="26" width="116" height="76" rx="8" />
+      <rect class="scr" x="24" y="36" width="64" height="34" rx="3" />
+      <path class="sine" d="M28 53Q35 41 42 53T56 53T70 53T84 53" />
+      <rect class="prog" x="28" y="63" width="56" height="3.4" rx="1.7" />
+      <circle class="me" cx="108" cy="52" r="10" /><path class="ol knob" d="M108 52V44" />
+      <circle class="led" cx="30" cy="88" r="2.6" /><circle class="ol" cx="46" cy="88" r="3.4" /><circle class="ol" cx="60" cy="88" r="3.4" />
+      <path class="tube" d="M130 64C172 64 170 30 214 30" /><path class="flow" d="M130 64C172 64 170 30 214 30" />
+      <rect class="me" x="334" y="274" width="62" height="8" rx="2" /><rect class="me" x="360" y="64" width="7" height="212" rx="2" />
+      <rect class="me" x="244" y="84" width="118" height="8" rx="2" /><rect class="me" x="354" y="80" width="20" height="16" rx="3" />
+      <rect class="me" x="206" y="24" width="38" height="86" rx="7" /><path class="th" d="M206 40H244M206 94H244M206 100H244" />
+      <path class="hl" d="M213 32V104" />
+      <rect class="me" x="219" y="110" width="12" height="62" /><path class="me" d="M222 172H228L231 202H219Z" />
+      <path class="gl" d="M172 156V240Q172 252 184 252H258Q270 252 270 240V156" />
+      <path class="wa" d="M138 186H292V252Q292 266 278 266H152Q138 266 138 252Z" />
+      <path class="gl" d="M138 178V256Q138 268 150 268H280Q292 268 292 256V178" />
+      <path class="hl" d="M144 186V256" />
+      <path class="li" d="M173 178H269V240Q269 251 258 251H184Q173 251 173 240Z" />
+      <path class="th" d="M173 178Q185 175 197 178T221 178T245 178T269 178" />
+      <rect class="ice ice1" x="146" y="198" width="14" height="12" rx="3" /><rect class="ice ice2" x="266" y="206" width="16" height="13" rx="3" /><rect class="ice ice3" x="150" y="230" width="15" height="12" rx="3" /><rect class="ice ice4" x="272" y="236" width="12" height="11" rx="3" />
+      <ellipse class="ring rg1" cx="225" cy="202" rx="12" ry="5" /><ellipse class="ring rg2" cx="225" cy="202" rx="12" ry="5" /><ellipse class="ring rg3" cx="225" cy="202" rx="12" ry="5" />
+      <circle class="cav cv1" cx="216" cy="204" r="3.4" /><circle class="cav cv2" cx="234" cy="206" r="3" /><circle class="cav cv3" cx="222" cy="214" r="3.6" /><circle class="cav cv4" cx="230" cy="196" r="2.6" /><circle class="cav cv5" cx="212" cy="194" r="2.4" /><circle class="cav cv6" cx="238" cy="216" r="2.8" />
+      <circle class="part pa1" cx="252" cy="226" r="6.4" />
+      <circle class="frag fr1" style="--fx:-12px;--fy:-8px" cx="252" cy="226" r="2.2" /><circle class="frag fr2" style="--fx:10px;--fy:-10px" cx="252" cy="226" r="2.2" /><circle class="frag fr3" style="--fx:-6px;--fy:10px" cx="252" cy="226" r="2.2" /><circle class="frag fr4" style="--fx:12px;--fy:8px" cx="252" cy="226" r="2.2" />
+      <circle class="part pa2" cx="190" cy="228" r="5.6" />
+      <circle class="frag fb1" style="--fx:-10px;--fy:-8px" cx="190" cy="228" r="2" /><circle class="frag fb2" style="--fx:9px;--fy:-9px" cx="190" cy="228" r="2" /><circle class="frag fb3" style="--fx:0px;--fy:11px" cx="190" cy="228" r="2" />
+      <text class="tg tg--c" x="72" y="118">generator</text><text class="tg" x="250" y="40">transducer</text><text class="tg" x="237" y="170">probe tip</text><text class="tg tg--c" x="215" y="284">ice bath</text>
+    </g>
+
+    <!-- 3 HPLC: solvents, pump, injector, column, detector and the chromatogram -->
+    <g class="bench__item" data-i="3">
+      <rect class="gl" x="24" y="16" width="34" height="42" rx="5" /><rect class="og" x="25" y="28" width="32" height="29" rx="4" /><rect class="me" x="34" y="8" width="14" height="9" rx="2" />
+      <rect class="gl" x="66" y="16" width="34" height="42" rx="5" /><rect class="li" x="67" y="34" width="32" height="23" rx="4" /><rect class="me" x="76" y="8" width="14" height="9" rx="2" />
+      <path class="hl" d="M30 22V54M72 22V54" />
+      {hplcTubes.map((d) => (<g><path class="tube" d={d} /><path class="flow" d={d} /></g>))}
+      <rect class="me" x="14" y="68" width="156" height="36" rx="5" /><rect class="scr" x="40" y="76" width="64" height="20" rx="2" /><path class="pulse" d="M44 88H62L68 80L74 94L80 84L86 88H100" />
+      <rect class="me" x="14" y="110" width="156" height="36" rx="5" />
+      <path class="th" d="M30 140H150" />
+      {[0, 1, 2].map((k) => (<rect class="gl" x={42 + k * 30} y="124" width="12" height="16" rx="2" />))}
+      <g class="needle2"><path class="ol" d="M48 112V126" /><rect class="me" x="44" y="112" width="8" height="5" rx="1.5" /></g>
+      <rect class="me" x="14" y="152" width="156" height="78" rx="5" />
+      <rect class="scr" x="28" y="160" width="128" height="62" rx="4" />
+      <path class="coilh" d="M40 166Q46 160 52 166T64 166T76 166T88 166T100 166T112 166T124 166T136 166T148 166" />
+      <rect class="me" x="38" y="170" width="106" height="24" rx="6" /><rect class="gl col" x="50" y="166" width="90" height="16" rx="3" transform="translate(0 6)" />
+      <g clip-path="url(#b-column)" transform="translate(0 6)">
+        {hpeaks.map((p, i) => (<rect class={`band bd${i}`} x="50" y="166" width={p.w} height="16" rx="3" style={`fill:${p.col}`} />))}
+      </g>
+      <path class="hl" d="M52 175H138" />
+      <rect class="me" x="14" y="236" width="156" height="30" rx="5" /><circle class="lamp" cx="120" cy="251" r="9" /><rect class="gl" x="96" y="245" width="14" height="12" rx="2" />
+      <rect class="gl" x="26" y="262" width="26" height="22" rx="4" /><rect class="li" x="27" y="272" width="24" height="11" rx="3" />
+      {hplcLed.map((l) => (<circle class="led" cx={l.x} cy={l.y} r="2.2" />))}
+      <rect class="bezel" x="214" y="22" width="180" height="156" rx="8" />
+      <rect class="scr" x="222" y="30" width="164" height="140" rx="4" />
+      <path class="th" d="M232 54H384M232 105H384" />
+      <path class="ol" d="M232 38V156H386" />
+      <path class="trace" pathLength="1" d={hplcD} />
+      <rect class="cur" x={HX0 - 0.7} y="44" width="1.4" height="112" />
+      {hpeaks.map((p, i) => (<circle class={`pk pk${i}`} cx={f1(HX0 + (HX1 - HX0) * p.f)} cy={f1(HY - sig(p.f) - 5)} r="3.4" style={`fill:${p.col}`} />))}
+      <text class="tg" x="236" y="48">detector signal</text><text class="tg" x="384" y="167" text-anchor="end">retention time</text>
+      <text class="tg" x="106" y="34">solvents</text><text class="tg" x="112" y="90">pump</text><text class="tg" x="122" y="132">injector</text>
+      <text class="tg" x="152" y="216" text-anchor="end">column in oven</text><text class="tg" x="24" y="254">detector</text><text class="tg" x="58" y="278">waste</text>
+    </g>
+
+    <!-- 4 Particle size and zeta potential: laser, cell with electrodes, detector, and the two measured curves -->
+    <g class="bench__item" data-i="4">
+      <rect class="me" x="6" y="56" width="52" height="28" rx="5" /><rect class="ol" x="50" y="64" width="8" height="12" rx="1" /><circle class="led" cx="16" cy="64" r="2.4" />
+      <path class="laser" d="M58 70H118" /><path class="laser laser-t" d="M206 70H250" />
+      <rect class="me" x="250" y="60" width="18" height="20" rx="3" />
+      <rect class="me" x="6" y="100" width="52" height="26" rx="5" /><rect class="ol" x="50" y="106" width="8" height="14" rx="1" />
+      <path class="scat" d="M148 76L60 114" /><path class="scat sc2" d="M156 82L60 118" />
+      <rect class="gl" x="118" y="20" width="88" height="108" rx="5" />
+      <rect class="li" x="119" y="44" width="86" height="83" />
+      <path class="th" d="M119 44Q130 41 141 44T163 44T185 44T205 44" />
+      <rect class="elec elec-p" x="124" y="48" width="5" height="74" rx="1.5" /><rect class="elec elec-n" x="195" y="48" width="5" height="74" rx="1.5" />
+      <text class="sign" x="126.5" y="38">+</text><text class="sign" x="197.5" y="38">−</text>
+      <g class="zdrift">
+        <circle class="z z1" cx="150" cy="60" r="4" /><circle class="z z2" cx="164" cy="74" r="5.6" /><circle class="z z3" cx="152" cy="92" r="3.4" /><circle class="z z4" cx="176" cy="100" r="4.6" /><circle class="z z5" cx="148" cy="108" r="3" /><circle class="z z6" cx="182" cy="62" r="3.2" /><circle class="z z7" cx="168" cy="114" r="3.6" />
+      </g>
+      <path class="hl" d="M126 28V118" />
+      <rect class="frame" x="6" y="152" width="190" height="132" rx="6" /><rect class="frame" x="206" y="152" width="188" height="132" rx="6" />
+      <path class="ol" d="M26 168V276H186" /><path class="ol" d="M216 276H386" /><path class="th" d="M296 168V276" />
+      <path class="curve corr" pathLength="1" d={corrD} />
+      {corrDots.map((p, i) => (<circle class={`smp cd cd${i}`} cx={p[0]} cy={p[1]} r="2.6" />))}
+      <path class="bell-fill" d={`${bellD}L382 268L222 268Z`} /><path class="bell" d={bellD} />
+      <path class="mean" d={`M${f1(222 + 160 * 0.34)} 188V268`} />
+      <text class="tg" x="30" y="166">correlation</text><text class="tg" x="182" y="272" text-anchor="end">delay time</text>
+      <text class="tg" x="224" y="166">zeta potential</text><text class="tg" x="300" y="180">zero</text>
+      <text class="tg tg--c" x="32" y="96">laser</text><text class="tg tg--c" x="32" y="138">detector</text><text class="tg tg--c" x="162" y="14">cell</text><text class="tg tg--c" x="259" y="92">beam stop</text>
+    </g>
+
+    <!-- 5 Lyophiliser: shelves of vials, the duct, the condenser coil, the pump, and the product temperature -->
+    <g class="bench__item" data-i="5">
+      <rect class="gl" x="8" y="22" width="180" height="188" rx="10" />
+      <path class="th" d="M14 30V204" />
+      {shelves.map((y, s) => (
+        <g>
+          <rect class="me" x="18" y={y} width="160" height="6" rx="2" />
+          <path class="heat" d={`M24 ${y + 11}Q31 ${y + 7} 38 ${y + 11}T52 ${y + 11}T66 ${y + 11}T80 ${y + 11}T94 ${y + 11}T108 ${y + 11}T122 ${y + 11}T136 ${y + 11}T150 ${y + 11}T164 ${y + 11}T172 ${y + 11}`} />
+          {[0, 1, 2, 3, 4, 5].map((k) => (
+            <g>
+              <rect class="gl" x={28 + k * 24} y={y - 28} width="16" height="28" rx="3" />
+              <rect class="cake" x={30 + k * 24} y={y - 14} width="12" height="14" rx="1.5" />
+              <rect class="me" x={27 + k * 24} y={y - 32} width="18" height="5" rx="1.5" />
+            </g>
+          ))}
+        </g>
+      ))}
+      {[0, 1, 2, 3, 4, 5].map((k) => (<circle class={`vap vp${k}`} cx={36 + k * 24 + (k % 2) * 5} cy={shelves[k % 3] - 36} r="2.2" />))}
+      <rect class="me" x="188" y="94" width="42" height="12" /><path class="flow" d="M190 100H230" />
+      <circle class="gl" cx="206" cy="100" r="10" /><path class="ol vlv" d="M206 92V108" />
+      <rect class="gl" x="226" y="42" width="88" height="148" rx="10" />
+      <path class="coil" d={coilD} /><path class="frost" d={coilD} />
+      <path class="hl" d="M234 50V180" />
+      <rect class="me" x="262" y="190" width="12" height="32" />
+      <rect class="me" x="190" y="226" width="128" height="48" rx="8" /><path class="th" d="M198 240H310" />
+      <g class="fly" style="transform-origin:342px 250px"><circle class="me" cx="342" cy="250" r="22" /><path class="th" d="M342 230V270M322 250H362M328 236L356 264M356 236L328 264" /><circle class="ol" cx="342" cy="250" r="4.4" /><circle class="fe-dot" cx="342" cy="231" r="2.4" /></g>
+      <circle class="me" cx="352" cy="126" r="24" /><circle class="face" cx="352" cy="126" r="19" />
+      {dial(352, 126, 19, 9).map((t) => (<line class="th" x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} />))}
+      <g class="needle3"><line class="ol" x1="352" y1="126" x2="352" y2="112" /></g><circle class="ol" cx="352" cy="126" r="2.2" />
+      <path class="tube" d="M314 126H328" />
+      <rect class="frame" x="326" y="22" width="68" height="62" rx="5" />
+      <path class="ol" d="M336 76V32M336 76H386" />
+      <path class="curve dry" pathLength="1" d={dryD} />
+      <text class="tg tg--c" x="98" y="16">drying chamber</text><text class="tg tg--c" x="270" y="36">condenser</text><text class="tg tg--c" x="254" y="284">vacuum pump</text>
+      <text class="tg" x="394" y="94" text-anchor="end">product temperature</text><text class="tg tg--c" x="352" y="164">pressure</text>
+    </g>
+  </svg>
+  <ul class="bench__list" aria-label="Instruments">
+    {items.map((it, i) => (<li data-i={i} tabindex="0"><i></i>{it.name}</li>))}
+  </ul>
+  <Cap />
+  <script type="application/json" id="bench-data" set:html={JSON.stringify(items)} />
+  <style is:inline set:html={hplcCss}></style>
+</div>
+
+<style is:global>
+  .bench { display: flex; flex-direction: column; justify-content: flex-end; }
+  .bench__art { overflow: visible; flex: 1 1 0; min-height: 0; width: 100%; }
+  .bench__item { display: none; pointer-events: none; }
+  .bench__item.is-on { display: inline; animation: b-in 0.6s ease-out; }
+  @keyframes b-in { from { opacity: 0; } to { opacity: 1; } }
+  .bench .s-t { stop-color: var(--text); }
+  .bench .s-m { stop-color: var(--muted); }
+
+  .bench__item .ol { fill: none; stroke: var(--text); stroke-opacity: 0.85; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  .bench__item .th { fill: none; stroke: var(--text); stroke-opacity: 0.38; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+  .bench__item .gl { fill: url(#b-glass); stroke: var(--text); stroke-opacity: 0.78; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+  .bench__item .me { fill: url(#b-metal); stroke: var(--text); stroke-opacity: 0.66; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+  .bench__item .li { fill: url(#b-liq); } .bench__item .wa { fill: url(#b-water); stroke-width: 1.4; } .bench__item .cr { fill: url(#b-cream); } .bench__item .og { fill: url(#b-org); }
+  .bench__item .hl { fill: none; stroke: #fff; stroke-opacity: 0.4; stroke-width: 2; stroke-linecap: round; }
+  .bench__item .scr { fill: var(--text); fill-opacity: 0.08; stroke: var(--text); stroke-opacity: 0.55; stroke-width: 1.2; }
+  .bench__item .bezel { fill: url(#b-metal); stroke: var(--text); stroke-opacity: 0.66; stroke-width: 1.3; }
+  .bench__item .frame { fill: var(--text); fill-opacity: 0.04; stroke: var(--text); stroke-opacity: 0.4; stroke-width: 1; }
+  .bench__item .led { fill: var(--fe); }
+  .bench__item .fe-dot { fill: var(--fe); }
+  .bench__item .face { fill: var(--text); fill-opacity: 0.07; stroke: var(--text); stroke-opacity: 0.4; stroke-width: 1; }
+  .bench__item .zone { fill: none; stroke: var(--fe); stroke-width: 3; stroke-linecap: round; opacity: 0.8; }
+  .bench__item .tube { fill: none; stroke: var(--text); stroke-opacity: 0.55; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+  .bench__item .flow { fill: none; stroke: var(--m-in); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 2.5 6; }
+  .bench__item .memb { fill: none; stroke: var(--fe); stroke-width: 2.6; stroke-dasharray: 3 2.4; }
+  .bench__item .tg { fill: var(--muted); font: 500 8.6px var(--font-ui); }
+  .bench__item .tg--c { text-anchor: middle; }
+  .bench__item .sign { fill: var(--text); font: 700 13px var(--font-ui); text-anchor: middle; }
+
+  /* Franz cell */
+  .bench__item .acc { fill: var(--fe); opacity: 0; }
+  .bench__item .dr, .bench__item .sdrop, .bench__item .smp, .bench__item .pk, .bench__item .fe-dot { fill: var(--fe); }
+  .bench__item .dr { animation: b-cross 5.2s ease-in infinite; }
+  .bench__item .dr2 { animation-delay: -0.9s; } .bench__item .dr3 { animation-delay: -1.7s; } .bench__item .dr4 { animation-delay: -2.5s; } .bench__item .dr5 { animation-delay: -3.3s; } .bench__item .dr6 { animation-delay: -4.2s; }
+  @keyframes b-cross { 0% { transform: translate(0, 0); opacity: 1; } 22% { transform: translate(0, 28px); opacity: 1; } 60% { transform: translate(-6px, 70px); opacity: 0.9; } 100% { transform: translate(5px, 112px); opacity: 0; } }
+  .bench__item .acc { animation: b-acc 10.4s ease-in infinite; }
+  @keyframes b-acc { 0% { opacity: 0; } 90% { opacity: 0.34; } 100% { opacity: 0; } }
+  .bench__item .stir { fill: var(--text); fill-opacity: 0.8; transform-box: fill-box; transform-origin: center; animation: b-stir 0.9s linear infinite; }
+  @keyframes b-stir { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.14); } }
+  .bench__item .swirl { fill: none; stroke: var(--text); stroke-opacity: 0.5; stroke-width: 1.4; stroke-dasharray: 9 16; animation: b-swirl 1.1s linear infinite; }
+  @keyframes b-swirl { to { stroke-dashoffset: -50; } }
+  .bench__item .vial { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0.25); animation: b-vial 10.4s linear infinite; }
+  @keyframes b-vial { 0% { transform: scaleY(0.12); } 100% { transform: scaleY(0.85); } }
+  .bench__item .sdrop { opacity: 0; animation: b-sdrop 3.4s ease-in infinite; }
+  @keyframes b-sdrop { 0% { transform: translateY(0); opacity: 0; } 12% { opacity: 1; } 70% { transform: translateY(58px); opacity: 1; } 71%, 100% { transform: translateY(58px); opacity: 0; } }
+  .bench__item .curve { fill: none; stroke: var(--fe); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: b-curve 10.4s linear infinite; }
+  @keyframes b-curve { 0% { stroke-dashoffset: 1; } 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; } }
+  .bench__item .smp { opacity: 0; animation: b-smp 10.4s linear infinite; }
+  .bench__item .smp0 { animation-delay: 0s; } .bench__item .smp1 { animation-name: b-smp1; } .bench__item .smp2 { animation-name: b-smp2; } .bench__item .smp3 { animation-name: b-smp3; } .bench__item .smp4 { animation-name: b-smp4; }
+  @keyframes b-smp { 0%, 17% { opacity: 0; } 19%, 100% { opacity: 1; } }
+  @keyframes b-smp1 { 0%, 34% { opacity: 0; } 36%, 100% { opacity: 1; } }
+  @keyframes b-smp2 { 0%, 52% { opacity: 0; } 54%, 100% { opacity: 1; } }
+  @keyframes b-smp3 { 0%, 70% { opacity: 0; } 72%, 100% { opacity: 1; } }
+  @keyframes b-smp4 { 0%, 88% { opacity: 0; } 90%, 100% { opacity: 1; } }
+
+  /* homogeniser */
+  .bench__item .co { fill: var(--text); fill-opacity: 0.32; stroke: var(--text); stroke-opacity: 0.5; stroke-width: 0.8; animation: b-float 3.6s ease-in-out infinite alternate; }
+  .bench__item .co2 { animation-delay: -0.8s; } .bench__item .co3 { animation-delay: -1.7s; } .bench__item .co4 { animation-delay: -2.4s; } .bench__item .co5 { animation-delay: -1.1s; }
+  @keyframes b-float { from { transform: translate(-2px, -1px); } to { transform: translate(3px, 2px); } }
+  .bench__item .plunger { animation: b-plunger 1.6s ease-in-out infinite; }
+  @keyframes b-plunger { 0%, 100% { transform: translateY(-4px); } 50% { transform: translateY(26px); } }
+  .bench__item .fly { animation: b-spin 1.6s linear infinite; }
+  @keyframes b-spin { to { transform: rotate(360deg); } }
+  .bench__item .needle { transform-origin: 150px 96px; animation: b-needle 1.6s ease-in-out infinite alternate; }
+  @keyframes b-needle { from { transform: rotate(-24deg); } to { transform: rotate(52deg); } }
+  .bench__item .valve-ring { fill: var(--text); fill-opacity: 0.04; stroke: none; }
+  .bench__item .impact { fill: none; stroke: var(--text); stroke-opacity: 0.7; stroke-width: 4; stroke-linecap: round; }
+  .bench__item .cr-in { opacity: 0.9; } .bench__item .cr-out { opacity: 0.9; }
+  .bench__item .big { fill: var(--text); fill-opacity: 0.34; stroke: var(--text); stroke-opacity: 0.6; stroke-width: 0.9; transform-box: fill-box; transform-origin: center; animation: b-big 2.4s linear infinite; }
+  .bench__item .bg2 { animation-delay: -0.8s; } .bench__item .bg3 { animation-delay: -1.6s; }
+  @keyframes b-big { 0% { transform: translateX(0) scale(1, 1); opacity: 0; } 10% { opacity: 1; } 78% { transform: translateX(44px) scale(1, 1); opacity: 1; } 100% { transform: translateX(62px) scale(1.5, 0.22); opacity: 0; } }
+  .bench__item .sm { fill: var(--text); fill-opacity: 0.55; animation: b-small 2.4s ease-out infinite; opacity: 0; }
+  .bench__item .sm2 { animation-delay: -0.35s; } .bench__item .sm3 { animation-delay: -0.7s; } .bench__item .sm4 { animation-delay: -1.05s; } .bench__item .sm5 { animation-delay: -1.4s; } .bench__item .sm6 { animation-delay: -1.75s; }
+  @keyframes b-small { 0%, 30% { transform: translate(0, 0); opacity: 0; } 36% { opacity: 1; } 100% { transform: translate(30px, var(--dy)); opacity: 0.15; } }
+  .bench__item .fall { fill: var(--text); fill-opacity: 0.7; animation: b-fall 1.1s ease-in infinite; }
+  @keyframes b-fall { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(30px); opacity: 1; } }
+  .bench__item .rip { fill: none; stroke: var(--text); stroke-opacity: 0.55; stroke-width: 1; transform-box: fill-box; transform-origin: center; animation: b-rip 1.1s ease-out infinite; }
+  @keyframes b-rip { 0%, 70% { transform: scale(0.2); opacity: 0; } 72% { opacity: 0.9; } 100% { transform: scale(1.8); opacity: 0; } }
+
+  /* sonicator */
+  .bench__item .sine { fill: none; stroke: var(--m-in); stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 8 3; animation: b-wave 0.7s linear infinite; }
+  @keyframes b-wave { to { stroke-dashoffset: -22; } }
+  .bench__item .prog { fill: var(--fe); transform-box: fill-box; transform-origin: 0 50%; animation: b-prog 7s linear infinite; }
+  @keyframes b-prog { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+  .bench__item .knob { transform-box: view-box; transform-origin: 108px 52px; animation: b-knob 7s ease-in-out infinite alternate; }
+  @keyframes b-knob { from { transform: rotate(-50deg); } to { transform: rotate(60deg); } }
+  .bench__item .ice { fill: #fff; fill-opacity: 0.35; stroke: var(--text); stroke-opacity: 0.4; stroke-width: 0.9; animation: b-bob 3.2s ease-in-out infinite alternate; }
+  .bench__item .ice2 { animation-delay: -1s; } .bench__item .ice3 { animation-delay: -2s; } .bench__item .ice4 { animation-delay: -0.5s; }
+  @keyframes b-bob { from { transform: translateY(-2px) rotate(-3deg); } to { transform: translateY(2px) rotate(4deg); } }
+  .bench__item .ring { fill: none; stroke: var(--m-in); stroke-width: 1.8; transform-box: fill-box; transform-origin: center; opacity: 0; animation: b-ring 1.8s ease-out infinite; }
+  .bench__item .rg2 { animation-delay: -0.6s; } .bench__item .rg3 { animation-delay: -1.2s; }
+  @keyframes b-ring { 0% { transform: scale(0.4); opacity: 0.95; } 100% { transform: scale(4.2); opacity: 0; } }
+  .bench__item .cav { fill: #fff; fill-opacity: 0.5; stroke: var(--m-in); stroke-width: 1; transform-box: fill-box; transform-origin: center; animation: b-cav 1.3s ease-in-out infinite; }
+  .bench__item .cv2 { animation-delay: -0.2s; } .bench__item .cv3 { animation-delay: -0.45s; } .bench__item .cv4 { animation-delay: -0.7s; } .bench__item .cv5 { animation-delay: -0.9s; } .bench__item .cv6 { animation-delay: -1.1s; }
+  @keyframes b-cav { 0% { transform: scale(0.1); opacity: 0; } 55% { transform: scale(1.25); opacity: 1; } 70% { transform: scale(0.2); opacity: 1; fill-opacity: 1; } 100% { transform: scale(0.1); opacity: 0; } }
+  .bench__item .part { fill: var(--text); fill-opacity: 0.4; stroke: var(--text); stroke-opacity: 0.6; stroke-width: 0.9; transform-box: fill-box; transform-origin: center; animation: b-part 4.4s ease-in infinite; }
+  .bench__item .pa2 { animation-delay: -2.2s; }
+  @keyframes b-part { 0%, 40% { transform: scale(1); opacity: 1; } 52% { transform: scale(1.15); opacity: 1; } 54%, 96% { transform: scale(0.1); opacity: 0; } 100% { transform: scale(1); opacity: 0; } }
+  .bench__item .frag { fill: var(--text); fill-opacity: 0.55; opacity: 0; animation: b-frag 4.4s ease-out infinite; }
+  .bench__item .fb1, .bench__item .fb2, .bench__item .fb3 { animation-delay: -2.2s; }
+  @keyframes b-frag { 0%, 52% { transform: translate(0, 0); opacity: 0; } 54% { opacity: 1; } 90% { transform: translate(var(--fx), var(--fy)); opacity: 0.8; } 100% { transform: translate(var(--fx), var(--fy)); opacity: 0; } }
+
+  /* HPLC */
+  .bench__item .pulse { fill: none; stroke: var(--m-in); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 10 4; animation: b-wave 0.9s linear infinite; }
+  .bench__item .needle2 { animation: b-needle2 6s ease-in-out infinite; }
+  @keyframes b-needle2 { 0%, 10% { transform: translate(0, 0); } 17%, 24% { transform: translate(0, 9px); } 31%, 44% { transform: translate(0, 0); } 52%, 56% { transform: translate(30px, 0); } 62%, 69% { transform: translate(30px, 9px); } 76%, 100% { transform: translate(0, 0); } }
+  .bench__item .coilh { fill: none; stroke: var(--fe); stroke-width: 1.6; stroke-linecap: round; animation: b-heat 2.4s ease-in-out infinite alternate; }
+  @keyframes b-heat { from { stroke-opacity: 0.25; } to { stroke-opacity: 0.9; } }
+  .bench__item .col { fill: url(#b-glass); }
+  .bench__item .band { fill-opacity: 0.8; }
+  .bench__item .bd0 { animation: b-hp-bd0 9s linear infinite; } .bench__item .bd1 { animation: b-hp-bd1 9s linear infinite; } .bench__item .bd2 { animation: b-hp-bd2 9s linear infinite; }
+  .bench__item .lamp { fill: url(#b-glow); animation: b-heat 1.3s ease-in-out infinite alternate; }
+  .bench__item .trace { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: b-hp-trace 9s linear infinite; }
+  .bench__item .cur { fill: var(--fe); animation: b-hp-cur 9s linear infinite; }
+  .bench__item .pk { transform-box: fill-box; transform-origin: center; opacity: 0; }
+  .bench__item .pk0 { animation: b-hp-pk0 9s linear infinite; } .bench__item .pk1 { animation: b-hp-pk1 9s linear infinite; } .bench__item .pk2 { animation: b-hp-pk2 9s linear infinite; }
+
+  /* particle size and zeta */
+  .bench__item .laser { fill: none; stroke: #ff5b4a; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 5 4; animation: b-laser 0.5s linear infinite; }
+  .bench__item .laser-t { opacity: 0.35; }
+  @keyframes b-laser { to { stroke-dashoffset: -9; } }
+  .bench__item .scat { fill: none; stroke: #ff5b4a; stroke-width: 1.2; stroke-dasharray: 2 5; animation: b-scat 0.7s steps(7) infinite; }
+  .bench__item .sc2 { animation-delay: -0.35s; stroke-opacity: 0.6; }
+  @keyframes b-scat { 0% { stroke-dashoffset: 0; opacity: 0.9; } 50% { opacity: 0.35; } 100% { stroke-dashoffset: 14; opacity: 0.8; } }
+  .bench__item .elec { fill: url(#b-metal); stroke: var(--text); stroke-opacity: 0.6; stroke-width: 1; }
+  .bench__item .elec-p { animation: b-field 9s linear infinite; } .bench__item .elec-n { animation: b-field 9s linear infinite; }
+  @keyframes b-field { 0%, 44% { stroke: var(--text); stroke-opacity: 0.6; } 50%, 90% { stroke: var(--fe); stroke-opacity: 1; } 96%, 100% { stroke: var(--text); stroke-opacity: 0.6; } }
+  .bench__item .zdrift { animation: b-zdrift 9s ease-in-out infinite; }
+  @keyframes b-zdrift { 0%, 46% { transform: translateX(0); } 76%, 90% { transform: translateX(-11px); } 100% { transform: translateX(0); } }
+  .bench__item .z { fill: var(--m-in); fill-opacity: 0.65; stroke: var(--text); stroke-opacity: 0.45; stroke-width: 0.8; animation: b-brown 1.7s ease-in-out infinite alternate; }
+  .bench__item .z2 { animation-duration: 2.1s; animation-delay: -0.5s; } .bench__item .z3 { animation-duration: 1.4s; animation-delay: -0.9s; } .bench__item .z4 { animation-duration: 2.5s; animation-delay: -0.2s; } .bench__item .z5 { animation-duration: 1.3s; animation-delay: -1.1s; } .bench__item .z6 { animation-duration: 1.9s; animation-delay: -0.7s; } .bench__item .z7 { animation-duration: 2.2s; animation-delay: -1.5s; }
+  @keyframes b-brown { 0% { transform: translate(0, 0); } 20% { transform: translate(-3px, 2px); } 40% { transform: translate(2px, 4px); } 60% { transform: translate(4px, -2px); } 80% { transform: translate(-2px, -4px); } 100% { transform: translate(3px, 1px); } }
+  .bench__item .corr { stroke: var(--m-in); animation: b-corr 9s linear infinite; }
+  @keyframes b-corr { 0% { stroke-dashoffset: 1; opacity: 1; } 40%, 92% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+  .bench__item .cd { fill: var(--m-in); animation: b-cd 9s linear infinite; }
+  .bench__item .cd1 { animation-delay: 0.1s; } .bench__item .cd2 { animation-delay: 0.2s; } .bench__item .cd3 { animation-delay: 0.3s; } .bench__item .cd4 { animation-delay: 0.4s; } .bench__item .cd5 { animation-delay: 0.5s; } .bench__item .cd6 { animation-delay: 0.6s; } .bench__item .cd7 { animation-delay: 0.7s; }
+  @keyframes b-cd { 0%, 6% { opacity: 0; } 10%, 92% { opacity: 1; } 100% { opacity: 0; } }
+  .bench__item .bell-fill { fill: var(--fe); fill-opacity: 0.22; stroke: none; transform-box: fill-box; transform-origin: 50% 100%; animation: b-bell 9s ease-out infinite; }
+  .bench__item .bell { fill: none; stroke: var(--fe); stroke-width: 2; stroke-linecap: round; transform-box: fill-box; transform-origin: 50% 100%; animation: b-bell 9s ease-out infinite; }
+  .bench__item .mean { stroke: var(--fe); stroke-width: 1.2; stroke-dasharray: 3 3; animation: b-mean 9s linear infinite; }
+  @keyframes b-bell { 0%, 48% { transform: scaleY(0); opacity: 0; } 54% { opacity: 1; } 78%, 92% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+  @keyframes b-mean { 0%, 74% { opacity: 0; } 80%, 92% { opacity: 1; } 100% { opacity: 0; } }
+
+  /* lyophiliser */
+  .bench__item .heat { fill: none; stroke: var(--fe); stroke-width: 1.4; stroke-linecap: round; animation: b-heat 2s ease-in-out infinite alternate; }
+  .bench__item .cake { fill: #fff; fill-opacity: 0.8; transform-box: fill-box; transform-origin: 50% 100%; animation: b-cake 9s linear infinite; }
+  @keyframes b-cake { 0% { transform: scaleY(1); } 92% { transform: scaleY(0.3); } 100% { transform: scaleY(1); } }
+  .bench__item .vap { fill: var(--text); fill-opacity: 0.45; opacity: 0; animation: b-vapour 2.8s ease-in infinite; }
+  .bench__item .vp1 { animation-delay: -0.5s; } .bench__item .vp2 { animation-delay: -1.1s; } .bench__item .vp3 { animation-delay: -1.6s; } .bench__item .vp4 { animation-delay: -2.1s; } .bench__item .vp5 { animation-delay: -2.5s; }
+  @keyframes b-vapour { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(0, -14px); opacity: 0; } }
+  .bench__item .vlv { transform-box: fill-box; transform-origin: center; animation: b-valve 9s ease-in-out infinite; }
+  @keyframes b-valve { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(10deg); } }
+  .bench__item .coil { fill: none; stroke: var(--m-in); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  .bench__item .frost { fill: none; stroke: #fff; stroke-opacity: 0.7; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1; animation: b-frost 9s linear infinite; }
+  @keyframes b-frost { 0% { stroke-width: 1; } 92% { stroke-width: 9; } 100% { stroke-width: 1; } }
+  .bench__item .needle3 { transform-origin: 352px 126px; animation: b-needle3 2.8s ease-in-out infinite alternate; }
+  @keyframes b-needle3 { from { transform: rotate(-70deg); } to { transform: rotate(-52deg); } }
+  .bench__item .dry { stroke: var(--fe); animation: b-curve 9s linear infinite; }
+
+  /* the list of names under the drawing */
+  .bench__list { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; list-style: none; margin: 0.35rem 0 0; padding: 0; font-size: 0.84rem; line-height: 1.5; color: var(--muted); }
+  .bench__list li { display: flex; align-items: center; gap: 0.38rem; cursor: default; transition: color 0.3s; }
+  .bench__list li i { width: 0.55rem; height: 0.55rem; border-radius: 50%; border: 1.5px solid currentColor; transition: background 0.3s, transform 0.3s; }
+  .bench__list li.is-on { color: var(--text); font-weight: 600; }
+  .bench__list li.is-on i { background: var(--fe); border-color: var(--fe); transform: scale(1.15); }
+  .bench__list li:focus-visible { outline: 2px solid var(--fe); outline-offset: 2px; border-radius: 3px; }
+
+  /* every part that moves does so on a loop and stops with the Pause button; an instrument that is not shown is not drawn, so its loops start again when it comes back */
+  .hero.is-paused .bench__item *, .hero.is-paused .bench__item { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) { .bench__item * { animation: none !important; } .bench__item .trace, .bench__item .curve { stroke-dashoffset: 0; } .bench__item .smp, .bench__item .pk, .bench__item .cd { opacity: 1; } .bench__item .bell, .bench__item .bell-fill { transform: none; opacity: 1; } .bench__item .vial { transform: scaleY(0.6); } }
+  .bench .cap { min-height: 4rem; }
+</style>
+
+<script>
+  import { cycler, caption } from '../../scripts/scene';
+
+  const root = document.getElementById('bench')!;
+  const items = JSON.parse(document.getElementById('bench-data')!.textContent!) as { name: string; text: string }[];
+  const gs = [...root.querySelectorAll<SVGGElement>('.bench__item')];
+  const names = [...root.querySelectorAll<HTMLElement>('.bench__list li')];
+  const c = cycler(root, items.length, 10.6, (i) => {
+    gs.forEach((g, j) => g.classList.toggle('is-on', j === i));
+    names.forEach((n, j) => n.classList.toggle('is-on', j === i));
+    caption(root, { title: `${items[i].name}.`, text: items[i].text, href: '#scope', label: 'Scope table' });
+  });
+  names.forEach((n, i) => {
+    n.addEventListener('pointerenter', () => { c.pin(true); c.go(i); });
+    n.addEventListener('pointerleave', () => c.pin(false));
+    n.addEventListener('focus', () => { c.pin(true); c.go(i); });
+    n.addEventListener('blur', () => c.pin(false));
+  });
+</script>

@@ -1,0 +1,11 @@
+---
+// Every post as a note, linked to the posts whose words are closest to its own. The size of a circle is the reading time, the colour is the topic.
+// The notes move between the links alone and the time axis; a new post is a new note, and its links are found from its text.
+import { posts } from '../../lib/posts';
+import { blogGraph } from '../../lib/scene-graphs.js';
+import GraphScene from './GraphScene.astro';
+
+const data = blogGraph(posts);
+---
+
+<GraphScene id="graph-blog" data={data} label={`${posts.length} posts as linked notes, between a graph of their links and a time axis`} note={`${posts.length} posts. Each is linked to the two whose words are closest; a larger circle is a longer read.`} />

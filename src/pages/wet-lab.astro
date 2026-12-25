@@ -2,6 +2,8 @@
 import Base from '../layouts/Base.astro';
 import Section from '../components/Section.astro';
 import Toc from '../components/Toc.astro';
+import Hero from '../components/Hero.astro';
+import WetLabScene from '../components/scenes/WetLabScene.astro';
 import BrandAtoms from '../components/BrandAtoms.astro';
 
 const toc = [
@@ -11,13 +13,11 @@ const toc = [
 ];
 ---
 
-<Base title="Wet lab" description="Formulation development at the bench and in the plant: dosage forms, analysis, scale-up, quality systems, and regulatory files.">
-  <div class="page page--toc">
+<Base over title="Wet lab" description="Formulation development at the bench and in the plant: dosage forms, analysis, scale-up, quality systems, and regulatory files.">
+  <Hero scheme="lab" title="Wet lab"><WetLabScene /></Hero>
+  <div class="page">
+    <div class="page--toc">
     <div>
-      <h1>Wet lab</h1>
-      <p class="page__lede">
-        Formulation development at the bench and in the plant, for pharmaceutical, cosmeceutical, and cosmetic products.
-      </p>
 
       <Section id="scope" icon="scope" title="Scope">
         <table>
@@ -64,5 +64,6 @@ const toc = [
       </Section>
     </div>
     <Toc items={toc} />
+    </div>
   </div>
 </Base>

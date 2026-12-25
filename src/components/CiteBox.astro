@@ -1,0 +1,72 @@
+---
+interface Props {
+  plain: string;
+  bibtex: string;
+  /** a small inline form for lists, in place of the boxed one */
+  compact?: boolean;
+}
+const { plain, bibtex, compact = false } = Astro.props;
+---
+
+<details class={`cite${compact ? ' cite--compact' : ''}`}>
+  <summary>Cite this</summary>
+  <div class="cite__body">
+    <div class="cite__item">
+      <p class="cite__h">Reference</p>
+      <pre class="cite__text" tabindex="0">{plain}</pre>
+      <button type="button" class="cite__copy" data-copy>Copy</button>
+    </div>
+    <div class="cite__item">
+      <p class="cite__h">BibTeX</p>
+      <pre class="cite__text cite__text--code" tabindex="0">{bibtex}</pre>
+      <button type="button" class="cite__copy" data-copy>Copy</button>
+    </div>
+  </div>
+</details>
+
+<script>
+  // One handler for every box on the page.
+  if (!(window as any).__citeBound) {
+    (window as any).__citeBound = true;
+    document.addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.cite [data-copy]');
+      if (!btn) return;
+      const pre = btn.parentElement!.querySelector('pre')!;
+      const done = (label: string) => {
+        btn.textContent = label;
+        setTimeout(() => (btn.textContent = 'Copy'), 1800);
+      };
+      try {
+        await navigator.clipboard.writeText(pre.textContent ?? '');
+        done('Copied');
+      } catch {
+        // no clipboard in this context: select the text so that Ctrl+C or Cmd+C copies it
+        const range = document.createRange();
+        range.selectNodeContents(pre);
+        const sel = getSelection()!;
+        sel.removeAllRanges();
+        sel.addRange(range);
+        done('Selected');
+      }
+    });
+  }
+</script>
+
+<style is:global>
+  .cite { margin: 1.6rem 0 0; font-family: var(--font-ui); border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); }
+  .cite > summary { cursor: pointer; padding: 0.55rem 0.9rem; font-size: 1.02rem; list-style: none; display: flex; gap: 0.5rem; align-items: center; }
+  .cite > summary::-webkit-details-marker { display: none; }
+  .cite > summary::before { content: ''; width: 0.5rem; height: 0.5rem; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; }
+  .cite[open] > summary::before { transform: rotate(45deg); }
+  .cite__body { display: grid; gap: 0.9rem; padding: 0 0.9rem 0.9rem; }
+  .cite__item { position: relative; }
+  .cite__h { margin: 0 0 0.25rem; font-size: 0.9rem; color: var(--muted); }
+  .cite__text { margin: 0; padding: 0.6rem 4.8rem 0.6rem 0.7rem; background: var(--bg-deep); border: 1px solid var(--rule); border-radius: 6px; font: inherit; font-size: 0.95rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cite__text--code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.84rem; }
+  .cite__copy { position: absolute; right: 0.4rem; top: 1.65rem; font: inherit; font-size: 0.88rem; padding: 0.1rem 0.6rem; border-radius: 99px; border: 1px solid var(--rule); background: var(--panel); color: var(--text); cursor: pointer; }
+  .cite__copy:hover { border-color: var(--muted); }
+  .cite--compact { margin: 0.5rem 0 0; border: 0; background: none; }
+  .cite--compact > summary { padding: 0; font-size: 0.95rem; color: var(--muted); }
+  .cite--compact > summary:hover { color: var(--text); }
+  .cite--compact .cite__body { padding: 0.6rem 0 0.2rem; }
+</style>

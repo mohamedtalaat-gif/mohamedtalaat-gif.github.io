@@ -4,7 +4,10 @@ import PostMain from '../../components/PostMain.astro';
 import Toc from '../../components/Toc.astro';
 import ReportTools from '../../components/ReportTools.astro';
 import EmbedTools from '../../components/EmbedTools.astro';
+import Related from '../../components/Related.astro';
+import CiteBox from '../../components/CiteBox.astro';
 import { posts } from '../../lib/posts';
+import { related } from '../../lib/related.js';
 
 export function getStaticPaths() {
   const modules = import.meta.glob('../../content/blog/*.md', { eager: true }) as Record<string, any>;
@@ -26,6 +29,7 @@ const older = posts[i + 1];
 // A post that mirrors a report (`report: true`, with its `sections`) gets the catalogue on the right and the tools of the report.
 const isReport = frontmatter.report === true;
 const toc: { id: string; label: string }[] = frontmatter.sections ?? [];
+const more = related(info, posts, 3);
 ---
 
 <Base title={frontmatter.title} description={frontmatter.summary}>
@@ -35,6 +39,7 @@ const toc: { id: string; label: string }[] = frontmatter.sections ?? [];
         <article class="post post--report">
           <PostMain title={frontmatter.title} date={info.date} kind={info.topic ?? 'post'} minutes={info.minutes} newer={newer} older={older}>
             <Content />
+            <Related slot="after" items={more} />
           </PostMain>
         </article>
         <Toc items={toc} />
@@ -45,6 +50,7 @@ const toc: { id: string; label: string }[] = frontmatter.sections ?? [];
     <article class="page post">
       <PostMain title={frontmatter.title} date={info.date} kind={info.topic ?? 'post'} minutes={info.minutes} newer={newer} older={older}>
         <Content />
+        <Related slot="after" items={more} />
       </PostMain>
       {frontmatter.embed && <EmbedTools />}
     </article>

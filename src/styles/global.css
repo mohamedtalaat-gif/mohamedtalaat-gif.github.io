@@ -246,7 +246,9 @@ small, .meta { color: var(--muted); font-size: 0.92rem; }
   padding: 2rem var(--gutter) 3rem;
   display: grid;
   gap: 0.5rem;
+  justify-items: center;
 }
+.site-footer .iconlinks { justify-content: center; }
 .site-footer p { margin: 0; max-width: none; text-align: justify; text-justify: inter-word; hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 6 3 3; }
 
 /* ---------- lists and tables ---------- */
@@ -260,6 +262,8 @@ small, .meta { color: var(--muted); font-size: 0.92rem; }
   margin: 0;
 }
 .rows .row:last-child { border-bottom: 1px solid var(--rule); }
+/* a list that starts a page (Visualisation experiments) has no rule above its first row: the opening of the page is already above it */
+.page > .rows > .row:first-child { border-top: 0; padding-top: 0.2rem; }
 .row__when { font-family: var(--font-ui); color: var(--muted); font-size: 1.02rem; padding-top: 0.15rem; }
 .row__body h3 { margin: 0 0 0.25em; font-size: 1.25rem; }
 .row__body p { margin: 0 0 0.5em; }
@@ -362,6 +366,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   border-top: 1px solid var(--rule);
 }
 .sec:first-of-type { border-top: 0; padding-top: 0; }
+/* the icon row of a page jumps to a section: it stops below the fixed header */
+.sec[id] { scroll-margin-top: 4.6rem; }
 .sec__title {
   font-family: var(--font-ui);
   font-weight: 600;
@@ -390,7 +396,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   gap: 0 3rem;
   max-width: 78rem;
 }
-.toc { position: sticky; top: 6rem; align-self: start; display: grid; gap: 0.15rem; font-family: var(--font-ui); }
+.toc { position: sticky; top: 6rem; align-self: start; display: grid; gap: 0.15rem; font-family: var(--font-ui); max-height: calc(100svh - 7rem); overflow-y: auto; scrollbar-width: thin; }
 .toc a {
   display: grid;
   grid-template-columns: 2.4rem 1fr;
@@ -410,8 +416,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   transition: width 0.25s ease, background-color 0.18s, height 0.18s;
 }
 .toc a:hover { color: var(--text); }
+.toc a:has(.toc__n) { grid-template-columns: 2.4rem 1fr auto; }
+.toc__n { font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rail__h { margin: 1.2rem 0 0.3rem; font-size: 0.95rem; color: var(--muted); font-family: var(--font-ui); }
+.row[hidden], .sec[hidden], .toc a[hidden] { display: none; }
 .toc a[aria-current='true'] { color: var(--text); font-size: 1.15rem; }
 .toc a[aria-current='true']::before { width: 2.2rem; height: 2px; background: var(--fe); }
+.page--list .sec { grid-template-columns: minmax(3.5rem, 5.5rem) minmax(0, 1fr); gap: 0.6rem 2rem; }
+.page--list .rows .row:first-child { border-top: 0; padding-top: 0; }
+.page--toc.page--list, .page .page--toc { max-width: none; }
 @media (max-width: 70rem) {
   .page--toc { display: block; }
   .toc { display: none; }
@@ -491,3 +504,14 @@ main td, main th { text-align: left; hyphens: manual; }
   .pager { grid-template-columns: 1fr; }
   .pager__link--newer, .pager__link--older { grid-column: 1; text-align: left; }
 }
+
+/* Latest releases in the rail of the Dev page (the links of the rail are drawn as table-of-contents entries, so these are reset) */
+.rail__rel { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; gap: 0.6rem; font-family: var(--font-ui); }
+.rail__rel li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.6rem; font-size: 1rem; line-height: 1.25; }
+.toc .rail__rel a { display: block; padding: 0; font-size: inherit; color: var(--text); overflow-wrap: anywhere; }
+.toc .rail__rel a::before { content: none; }
+.rail__rel span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.rail__rel time { grid-column: 1 / -1; color: var(--muted); font-size: 0.88rem; }
+
+/* a grid item may be narrower than its widest child, so that wide content scrolls inside its own box */
+.sec__body { min-width: 0; }

@@ -29,7 +29,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # the date of the latest change of the method report (scripts/sync-method-report.mjs)
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # the date of the latest change of the method report (scripts/sync-method-report.mjs) and the newest tag of each repository (scripts/sync-releases.mjs)
       # Link previews: a screenshot of every built page, then a second build that carries them (scripts/og-images.mjs).
       # If this step fails, the build above is deployed and every page uses the home page picture kept in the repository.
       - name: Draw the link previews

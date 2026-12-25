@@ -1,14 +1,24 @@
 ---
 import Base from '../layouts/Base.astro';
 import Section from '../components/Section.astro';
+import Hero from '../components/Hero.astro';
+import ActivitiesScene from '../components/scenes/ActivitiesScene.astro';
+import Toc from '../components/Toc.astro';
 import { record, courses, conferences } from '../data/site';
+
+const toc = [
+  { id: 'record', label: 'Record', count: record.length },
+  { id: 'conferences', label: 'Conferences', count: conferences.length },
+  { id: 'courses', label: 'Courses', count: courses.length },
+];
 ---
 
-<Base title="Activities" description="Papers, awards, conferences, seminars, and courses, with links to the certificates that can be verified online.">
+<Base over title="Activities" description="Papers, awards, conferences, seminars, and courses, with links to the certificates that can be verified online.">
+  <Hero scheme="activities" title="Activities"><ActivitiesScene /></Hero>
   <div class="page">
-    <h1>Activities</h1>
-    <p class="page__lede">Papers, awards, conferences, and courses. Dated updates are on the <a href="/news/">News</a> page.</p>
 
+    <div class="page--toc">
+    <div>
     <Section id="record" title="Record" icon="award">
       <ul class="rows">
         {record.map((e) => (
@@ -49,5 +59,8 @@ import { record, courses, conferences } from '../data/site';
         ))}
       </ul>
     </Section>
+    </div>
+    <Toc items={toc} />
+    </div>
   </div>
 </Base>

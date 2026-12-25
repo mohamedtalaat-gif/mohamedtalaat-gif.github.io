@@ -2,34 +2,41 @@
 import Base from '../layouts/Base.astro';
 import Section from '../components/Section.astro';
 import ItemMeta from '../components/ItemMeta.astro';
+import Hero from '../components/Hero.astro';
+import NewsScene from '../components/scenes/NewsScene.astro';
+import Toc from '../components/Toc.astro';
 import { yearsOf } from '../lib/posts';
 import { news } from '../lib/feed';
 
 const years = yearsOf(news);
 ---
 
-<Base title="News" description="Results, releases, papers, certificates, conferences, and milestones, newest first.">
+<Base over title="News" description="Results, releases, papers, certificates, conferences, and milestones, newest first.">
+  <Hero scheme="news" title="News"><NewsScene /></Hero>
   <div class="page">
-    <h1>News</h1>
-    <p class="page__lede">Everything with a date on this site, newest first: posts, papers, courses, conferences, and validation reports. Each item opens its page.</p>
 
-    {years.map((y) => (
-      <Section title={y} icon="calendar">
-        <ul class="rows">
-          {news
-            .filter((a) => a.date.startsWith(y))
-            .map((e) => (
-              <li class="row">
-                <span class="row__when">{e.date}</span>
-                <div class="row__body">
-                  <h3><a href={e.href}>{e.title}</a></h3>
-                  <p>{e.summary}</p>
-                  <p class="meta"><ItemMeta kind={e.kind} minutes={e.minutes} /></p>
-                </div>
-              </li>
-            ))}
-        </ul>
-      </Section>
-    ))}
+    <div class="page--toc page--list">
+      <div>
+        {years.map((y) => (
+          <Section id={y} title={y} icon="calendar">
+            <ul class="rows">
+              {news
+                .filter((a) => a.date.startsWith(y))
+                .map((e) => (
+                  <li class="row">
+                    <span class="row__when">{e.date}</span>
+                    <div class="row__body">
+                      <h3><a href={e.href}>{e.title}</a></h3>
+                      <p>{e.summary}</p>
+                      <p class="meta"><ItemMeta kind={e.kind} minutes={e.minutes} /></p>
+                    </div>
+                  </li>
+                ))}
+            </ul>
+          </Section>
+        ))}
+      </div>
+      <Toc items={years.map((y) => ({ id: y, label: y, count: news.filter((e) => e.date.startsWith(y)).length }))} />
+    </div>
   </div>
 </Base>

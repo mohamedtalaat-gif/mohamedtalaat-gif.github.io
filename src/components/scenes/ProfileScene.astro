@@ -1,0 +1,14 @@
+---
+// The career on one time axis, read from the dates in the Education and Experience entries: a period is a capsule drawn to scale, a paper or a
+// record is a dot on the date it came out, and a link joins a dot to what I was doing then.
+import { education, employment, record } from '../../data/site';
+import { publications } from '../../data/publications';
+import { careerGraph } from '../../lib/scene-graphs.js';
+import GraphScene from './GraphScene.astro';
+
+const d = new Date();
+const now = d.getFullYear() + d.getMonth() / 12 + d.getDate() / 365;
+const data = careerGraph({ education, employment, publications, record, now });
+---
+
+<GraphScene id="graph-career" data={data} label="Education and work as periods on one time axis, with papers and awards linked to the periods in which they came out" note="Periods are drawn to scale. A dot is a paper or an award, placed on its date and linked to the periods it falls in." />

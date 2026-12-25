@@ -2,18 +2,22 @@
 import Base from '../../layouts/Base.astro';
 import Section from '../../components/Section.astro';
 import ItemMeta from '../../components/ItemMeta.astro';
+import Hero from '../../components/Hero.astro';
+import BlogScene from '../../components/scenes/BlogScene.astro';
+import Toc from '../../components/Toc.astro';
 import { posts, yearsOf } from '../../lib/posts';
 
 const years = yearsOf(posts);
 ---
 
-<Base title="Blog" description="Accounts of projects, results, courses, and milestones in computational pharmaceutics and formulation, one post for each.">
+<Base over title="Blog" description="Accounts of projects, results, courses, and milestones in computational pharmaceutics and formulation, one post for each.">
+  <Hero scheme="blog" title="Blog"><BlogScene /></Hero>
   <div class="page">
-    <h1>Blog</h1>
-    <p class="page__lede">One post for each project, result, course, and milestone, newest first. Posts are dated by the event they describe.</p>
 
+    <div class="page--toc page--list">
+      <div>
     {years.map((y) => (
-      <Section title={y} icon="calendar">
+      <Section id={y} title={y} icon="calendar">
         <ul class="rows">
           {posts
             .filter((p) => p.date.startsWith(y))
@@ -30,5 +34,8 @@ const years = yearsOf(posts);
         </ul>
       </Section>
     ))}
+      </div>
+      <Toc items={years.map((y) => ({ id: y, label: y, count: posts.filter((p) => p.date.startsWith(y)).length }))} />
+    </div>
   </div>
 </Base>

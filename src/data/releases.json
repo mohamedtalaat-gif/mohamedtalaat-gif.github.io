@@ -1,0 +1,131 @@
+{
+  "source": "GitHub tags of the public repositories of the account",
+  "rows": [
+    {
+      "name": "claims-ledger",
+      "tag": "1.0.1",
+      "date": "2026-12-25",
+      "href": "https://github.com/mohamedtalaat-gif/claims-ledger/releases/tag/1.0.1"
+    },
+    {
+      "name": "burial-map",
+      "tag": "1.0.0",
+      "date": "2026-12-24",
+      "href": "https://github.com/mohamedtalaat-gif/burial-map/releases/tag/1.0.0"
+    },
+    {
+      "name": "code-facts",
+      "tag": "1.0.1",
+      "date": "2026-12-24",
+      "href": "https://github.com/mohamedtalaat-gif/code-facts/releases/tag/1.0.1"
+    },
+    {
+      "name": "distance-figure",
+      "tag": "1.0.0",
+      "date": "2026-12-24",
+      "href": "https://github.com/mohamedtalaat-gif/distance-figure/releases/tag/1.0.0"
+    },
+    {
+      "name": "traj-check",
+      "tag": "1.0.0",
+      "date": "2026-12-24",
+      "href": "https://github.com/mohamedtalaat-gif/traj-check/releases/tag/1.0.0"
+    },
+    {
+      "name": "al-round-player",
+      "tag": "1.0.1",
+      "date": "2026-12-23",
+      "href": "https://github.com/mohamedtalaat-gif/al-round-player/releases/tag/1.0.1"
+    },
+    {
+      "name": "chemspace-atlas",
+      "tag": "1.1.1",
+      "date": "2026-12-23",
+      "href": "https://github.com/mohamedtalaat-gif/chemspace-atlas/releases/tag/1.1.1"
+    },
+    {
+      "name": "dlvo-curve",
+      "tag": "1.0.1",
+      "date": "2026-12-23",
+      "href": "https://github.com/mohamedtalaat-gif/dlvo-curve/releases/tag/1.0.1"
+    },
+    {
+      "name": "pbpk-course",
+      "tag": "1.0.1",
+      "date": "2026-12-23",
+      "href": "https://github.com/mohamedtalaat-gif/pbpk-course/releases/tag/1.0.1"
+    },
+    {
+      "name": "reliability-diagram",
+      "tag": "1.0.1",
+      "date": "2026-12-23",
+      "href": "https://github.com/mohamedtalaat-gif/reliability-diagram/releases/tag/1.0.1"
+    },
+    {
+      "name": "sasa-spread",
+      "tag": "1.0.0",
+      "date": "2026-12-23",
+      "href": "https://github.com/mohamedtalaat-gif/sasa-spread/releases/tag/1.0.0"
+    },
+    {
+      "name": "score-waterfall",
+      "tag": "1.0.1",
+      "date": "2026-12-23",
+      "href": "https://github.com/mohamedtalaat-gif/score-waterfall/releases/tag/1.0.1"
+    },
+    {
+      "name": "screening-funnel",
+      "tag": "1.0.1",
+      "date": "2026-12-23",
+      "href": "https://github.com/mohamedtalaat-gif/screening-funnel/releases/tag/1.0.1"
+    },
+    {
+      "name": "structure-check",
+      "tag": "1.0.0",
+      "date": "2026-12-23",
+      "href": "https://github.com/mohamedtalaat-gif/structure-check/releases/tag/1.0.0"
+    },
+    {
+      "name": "CYPMode",
+      "tag": "v0.3.5",
+      "date": "2026-11-27",
+      "href": "https://github.com/mohamedtalaat-gif/CYPMode/releases/tag/v0.3.5"
+    },
+    {
+      "name": "validation-report-kit",
+      "tag": "1.1.0",
+      "date": "2026-11-12",
+      "href": "https://github.com/mohamedtalaat-gif/validation-report-kit/releases/tag/1.1.0"
+    },
+    {
+      "name": "cg-assembly-player",
+      "tag": "1.0.0",
+      "date": "2026-11-10",
+      "href": "https://github.com/mohamedtalaat-gif/cg-assembly-player/releases/tag/1.0.0"
+    },
+    {
+      "name": "gh-spectrum",
+      "tag": "1.4.0",
+      "date": "2026-11-10",
+      "href": "https://github.com/mohamedtalaat-gif/gh-spectrum/releases/tag/1.4.0"
+    },
+    {
+      "name": "pose-overlay",
+      "tag": "1.0.0",
+      "date": "2026-11-10",
+      "href": "https://github.com/mohamedtalaat-gif/pose-overlay/releases/tag/1.0.0"
+    },
+    {
+      "name": "PharmAMP",
+      "tag": "v0.1.0",
+      "date": "2026-09-07",
+      "href": "https://github.com/mohamedtalaat-gif/PharmAMP/releases/tag/v0.1.0"
+    },
+    {
+      "name": "CEREBRO-X",
+      "tag": "v1.0.0",
+      "date": "2026-09-05",
+      "href": "https://github.com/mohamedtalaat-gif/CEREBRO-X/releases/tag/v1.0.0"
+    }
+  ]
+}

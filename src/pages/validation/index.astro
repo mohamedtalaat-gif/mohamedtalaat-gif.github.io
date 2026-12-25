@@ -1,6 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Section from '../../components/Section.astro';
+import Hero from '../../components/Hero.astro';
+import ValidationScene from '../../components/scenes/ValidationScene.astro';
 import { sortedReports, reports, uniq } from '../../data/reports';
 import { datasets } from '../../data/datasets';
 import { models, questions } from '../../data/validation/coverage';
@@ -33,12 +35,9 @@ const rules = [
 ];
 ---
 
-<Base title="Model validation" description="Validation reports for my models: nested cross-validation, scaffold splits, calibration, permutation controls, and a public ledger of failed gates.">
+<Base over title="Model validation" description="Validation reports for my models: nested cross-validation, scaffold splits, calibration, permutation controls, and a public ledger of failed gates.">
+  <Hero scheme="lab" title="Model validation"><ValidationScene /></Hero>
   <div class="page">
-    <h1>Model validation</h1>
-    <p class="page__lede">
-      Reports on how well my models hold up when they are tested on data they have not seen, written to be read next to one another.
-    </p>
 
     <ul class="counters" aria-label="Contents of the collection">
       {counts.map((c) => (<li title={c.hint}><strong>{c.n}</strong><span>{c.label}</span></li>))}
@@ -85,7 +84,7 @@ const rules = [
       </ul>
     </Section>
 
-    <Section title="Datasets" icon="research">
+    <Section title="Datasets" icon="scope">
       <p>The data that the reports test against, and two sources that sit behind the models and are not tested against (no report is listed for them). The licence is the one that the source states; a licence that the sources do not state is left out.</p>
       <ul class="rows">
         {datasets.map((d) => (
@@ -103,7 +102,7 @@ const rules = [
       </ul>
     </Section>
 
-    <Section title="What makes these comparable" icon="scales">
+    <Section title="What makes these comparable" icon="methods">
       <p>The reports cover different endpoints and different models. They are comparable because each one is held to the same rules.</p>
       <ul class="rows">
         {rules.map((r) => (

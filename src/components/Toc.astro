@@ -1,14 +1,17 @@
 ---
 interface Props {
-  items: { id: string; label: string }[];
+  items: { id: string; label: string; count?: number }[];
+  /** the title of the controls that follow the links in the slot, if any */
+  label?: string;
 }
 const { items } = Astro.props;
 ---
 
 <aside class="toc" aria-label="On this page">
   {items.map((i, n) => (
-    <a href={`#${i.id}`} data-toc={i.id} aria-current={n === 0 ? 'true' : undefined}>{i.label}</a>
+    <a href={`#${i.id}`} data-toc={i.id} aria-current={n === 0 ? 'true' : undefined}>{i.label}{i.count !== undefined && <span class="toc__n">{i.count}</span>}</a>
   ))}
+  <slot />
 </aside>
 
 <script>

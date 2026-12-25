@@ -57,19 +57,23 @@ import Base from '../../layouts/Base.astro';
     feN.textContent = `${scene.distance().toFixed(2)} Å (${name})`;
   };
 
+  // the home page links here with ?code=3NXU
+  const start = new URLSearchParams(location.search).get('code') === '3NXU' ? '3NXU' : '2V0M';
+  const nameOf = (code: string) => (code === '2V0M' ? 'ketoconazole' : 'ritonavir');
+  document.querySelectorAll<HTMLButtonElement>('.stage__bar .seg button').forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.code === start)));
   mountCypScene(view, {
     variant: 'explorer',
-    code: '2V0M',
+    code: start,
     spin: !reduce,
     onPick: (t) => (pick.textContent = t),
   }).then((scene) => {
     scene.setSpin(false);
-    show(scene, 'ketoconazole');
+    show(scene, nameOf(start));
     document.querySelectorAll<HTMLButtonElement>('.stage__bar .seg button').forEach((b) => {
       b.addEventListener('click', async () => {
         document.querySelectorAll('.stage__bar .seg button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
         await scene.setCode(b.dataset.code!);
-        show(scene, b.dataset.code === '2V0M' ? 'ketoconazole' : 'ritonavir');
+        show(scene, nameOf(b.dataset.code!));
       });
     });
     const bind = (id: string, fn: (on: boolean) => void) =>

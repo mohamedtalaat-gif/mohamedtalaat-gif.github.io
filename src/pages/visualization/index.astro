@@ -1,9 +1,13 @@
 ---
 import Base from '../../layouts/Base.astro';
+import Hero from '../../components/Hero.astro';
+import TourScene from '../../components/scenes/TourScene.astro';
+import Glyph from '../../components/Glyph.astro';
 
 const experiments = [
   {
     href: '/visualization/fe-n/',
+    icon: 'atom',
     kind: 'Structure',
     title: 'The Fe–N bond in CYP3A4',
     text: 'Two crystal structures of CYP3A4 with a nitrogen-donor inhibitor bound to the heme iron. The distance is computed from the deposited coordinates, and any other pair of atoms can be measured.',
@@ -11,6 +15,7 @@ const experiments = [
   },
   {
     href: '/visualization/poses/',
+    icon: 'eye',
     kind: 'Structure',
     title: 'Submitted and released poses',
     text: 'Twenty CYP3A4 ligands from the OpenADMET structure track. The released crystal pose and the submitted CYPMode pose are overlaid, with the heme contact measured on each and the challenge scores beside it.',
@@ -18,6 +23,7 @@ const experiments = [
   },
   {
     href: '/visualization/assembly/',
+    icon: 'research',
     kind: 'Dynamics',
     title: 'Surfactant assembly',
     text: 'Coarse-grained molecular dynamics of sodium lauryl sulfate, a mixture of an alpha-olefin sulfonate and betaine, and an ester quat with cetyl alcohol, replayed with aggregate size and radial profile.',
@@ -26,18 +32,15 @@ const experiments = [
 ];
 ---
 
-<Base title="Visualisation experiments" description="Browser-based experiments from my own work: the heme Fe–N contact in CYP3A4, submitted against released poses, and surfactant assembly by coarse-grained molecular dynamics.">
+<Base over title="Visualisation experiments" description="Browser-based experiments from my own work: the heme Fe–N contact in CYP3A4, submitted against released poses, and surfactant assembly by coarse-grained molecular dynamics.">
+  <Hero scheme="lab" title="Visualisation experiments"><TourScene /></Hero>
   <div class="page">
-    <h1>Visualisation experiments</h1>
-    <p class="page__lede">
-      Each experiment runs in your browser from public data or from outputs I released with the code. Nothing is uploaded, and every number on the page is computed from the files it loads.
-    </p>
     <ul class="rows">
       {experiments.map((e) => (
-        <li class="row">
+        <li class="row" data-jump={e.title} data-jump-href={e.href}>
           <span class="row__when">{e.kind}</span>
           <div class="row__body">
-            <h3><a href={e.href}>{e.title}</a></h3>
+            <h3 class="row__title"><span class="sec__icon"><Glyph name={e.icon} /></span><a href={e.href}>{e.title}</a></h3>
             <p>{e.text}</p>
             <p class="meta">Data: {e.data}</p>
           </div>
@@ -46,3 +49,8 @@ const experiments = [
     </ul>
   </div>
 </Base>
+
+<style is:global>
+  .row__title { display: flex; align-items: center; gap: 0.7rem; }
+  .row:hover .sec__icon { border-color: var(--fe); transform: rotate(-4deg); }
+</style>

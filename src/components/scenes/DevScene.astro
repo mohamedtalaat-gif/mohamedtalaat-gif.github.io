@@ -1,0 +1,149 @@
+---
+// A terminal that runs a real script of this site and a card that draws the ligand it reports on, bond by bond, from the iron-binding
+// nitrogen outwards. Every line comes from the script's output at build time (src/lib/pocket.js), none is typed by hand.
+import { pocket, report, hops } from '../../lib/pocket.js';
+
+const CODES = ['2V0M', '3NXU', '4EY7'];
+const SYM = ['C', 'N', 'O', 'S', 'Cl', 'Fe'];
+const P = Object.fromEntries(CODES.map((c) => [c, pocket(c)]));
+const fe = (c: string) => (P[c].iron ? P[c].iron[2] : null);
+
+const cards = CODES.map((code) => {
+  const d = P[code];
+  const n = d.nLigand;
+  const start = d.iron ? d.iron[1] : Math.max(0, d.atoms.findIndex((a: number[], i: number) => i < n && a[3] === 1));
+  const h = hops(n, d.flat.bonds, start);
+  const xs = d.flat.xy.map((p: number[]) => p[0]);
+  const ys = d.flat.xy.map((p: number[]) => p[1]);
+  const s = Math.min(184 / (Math.max(...xs) - Math.min(...xs) || 1), 122 / (Math.max(...ys) - Math.min(...ys) || 1));
+  const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+  const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const at = (i: number) => [100 + (d.flat.xy[i][0] - cx) * s, 70 - (d.flat.xy[i][1] - cy) * s];
+  const other = code === '3NXU' ? fe('2V0M') : null;
+  let idea = '';
+  if (code === '2V0M') idea = 'Next: run the same report on the next azole complex and compare the two Fe–N distances.';
+  else if (code === '3NXU') idea = `The distance here is ${fe(code)!.toFixed(2)} Å and ketoconazole’s was ${other!.toFixed(2)} Å: same iron, a different ligand, a different distance. Is the gap the ligand or the pocket?`;
+  else idea = `No iron here, so the script finds no Fe–N distance. Count the polar contacts instead (${d.polar.length}) and ask what the pocket does without a metal.`;
+  return {
+    code,
+    command: `node scripts/pocket-report.mjs ${code}`,
+    lines: report(code),
+    idea,
+    start,
+    maxHop: Math.max(...h),
+    atoms: Array.from({ length: n }, (_, i) => ({ el: d.atoms[i][3], x: at(i)[0], y: at(i)[1], h: h[i] })),
+    bonds: d.flat.bonds.map(([a, b, o]: number[]) => ({ a, b, o, h: Math.max(h[a], h[b]) })),
+    formula: d.formula,
+  };
+});
+---
+
+<div class="scene dev" id="dev">
+  <div class="dev__term" role="img" aria-label="A terminal running the script that reports on a ligand">
+    <pre id="dev-pre" class="dev__pre"></pre>
+  </div>
+  <div class="dev__row">
+    <div class="dev__card">
+      {cards.map((c, k) => (
+        <svg class="dev__mol" data-k={k} viewBox="0 0 200 140" aria-hidden="true">
+          {c.bonds.map((b) => {
+            const a = c.atoms[b.a], z = c.atoms[b.b];
+            const dx = z.x - a.x, dy = z.y - a.y, len = Math.hypot(dx, dy) || 1;
+            const nx = (-dy / len) * 2.4, ny = (dx / len) * 2.4;
+            const offs = b.o === 2 ? [-1, 1] : [0];
+            return offs.map((o) => (
+              <line class="dev__bond" pathLength="1" x1={(a.x + nx * o).toFixed(1)} y1={(a.y + ny * o).toFixed(1)} x2={(z.x + nx * o).toFixed(1)} y2={(z.y + ny * o).toFixed(1)} style={`--d:${(b.h * 0.28).toFixed(2)}s`} />
+            ));
+          })}
+          {c.atoms.map((a, i) => a.el !== 0 && (
+            <g class={`dev__atom${i === c.start ? ' dev__atom--start' : ''}`} style={`--d:${(a.h * 0.28).toFixed(2)}s`}>
+              <circle cx={a.x.toFixed(1)} cy={a.y.toFixed(1)} r="8" />
+              <text x={a.x.toFixed(1)} y={(a.y + 0.5).toFixed(1)}>{SYM[a.el]}</text>
+            </g>
+          ))}
+          <circle class="dev__spark" cx={c.atoms[c.start].x.toFixed(1)} cy={c.atoms[c.start].y.toFixed(1)} r="8" style={`--d:${(c.maxHop * 0.28 + 0.4).toFixed(2)}s`} />
+        </svg>
+      ))}
+      <p class="dev__formula" id="dev-formula"></p>
+    </div>
+    <p class="dev__idea" id="dev-idea" aria-live="polite"></p>
+  </div>
+  <script type="application/json" id="dev-data" set:html={JSON.stringify(cards.map((c) => ({ code: c.code, command: c.command, lines: c.lines, idea: c.idea, maxHop: c.maxHop, formula: c.formula })))} />
+</div>
+
+<style is:global>
+  .dev { display: flex; flex-direction: column; gap: 0.5rem; }
+  .dev__term { background: color-mix(in srgb, #05080d 88%, transparent); border: 1px solid var(--rule); border-radius: 8px; padding: 0.55rem 0.8rem; height: 10rem; overflow: hidden; }
+  [data-theme='light'] .dev__term { background: color-mix(in srgb, #10161f 94%, transparent); }
+  .dev__pre { margin: 0; font: 0.92rem/1.42 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: #d8e2f0; white-space: pre; }
+  .dev__pre .p { color: hsl(var(--hue) 70% 66%); }
+  .dev__pre .c::after { content: ''; display: inline-block; width: 0.55em; height: 1em; margin-left: 1px; background: #d8e2f0; vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .dev__row { display: grid; grid-template-columns: 17rem 1fr; gap: 0.9rem; align-items: start; }
+  .dev__card { position: relative; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--rule); border-radius: 8px; padding: 0.3rem; }
+  .dev__mol { display: none; width: 100%; height: auto; }
+  .dev__mol.is-on { display: block; }
+  .dev__bond { stroke: var(--text); stroke-width: 2.4; stroke-linecap: round; fill: none; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .dev__mol.is-drawn .dev__bond { animation: dev-draw 0.34s ease-out forwards; animation-delay: var(--d); }
+  @keyframes dev-draw { to { stroke-dashoffset: 0; } }
+  .dev__atom { opacity: 0; }
+  .dev__mol.is-drawn .dev__atom { animation: dev-pop 0.3s ease-out forwards; animation-delay: var(--d); }
+  @keyframes dev-pop { from { opacity: 0; } to { opacity: 1; } }
+  .dev__atom circle { fill: var(--bg-deep); }
+  .dev__atom text { text-anchor: middle; dominant-baseline: middle; font: 600 11px var(--font-ui); fill: var(--c-n); }
+  .dev__atom--start text { fill: var(--fe); }
+  .dev__spark { fill: none; stroke: var(--fe); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .dev__mol.is-drawn .dev__spark { animation: dev-spark 1.1s ease-out forwards; animation-delay: var(--d); }
+  @keyframes dev-spark { from { opacity: 0.95; transform: scale(1); } to { opacity: 0; transform: scale(4.4); } }
+  .dev__formula { margin: 0.1rem 0 0; text-align: center; font-size: 0.85rem; color: var(--muted); min-height: 1.2rem; }
+  .dev__idea { margin: 0; font-size: 1.12rem; line-height: 1.32; min-height: 6.6rem; text-align: left; hyphens: none; }
+  .dev__idea::before { content: 'Idea'; display: inline-block; margin-right: 0.45rem; padding: 0 0.5rem; border-radius: 99px; border: 1px solid var(--fe); font-size: 0.9rem; }
+  .dev__idea:empty::before { content: none; }
+  @media (max-width: 46rem) { .dev__row { grid-template-columns: 9.5rem 1fr; } .dev__term { height: 8.6rem; } .dev__pre { font-size: 0.74rem; } }
+  @media (prefers-reduced-motion: reduce) { .dev__bond { stroke-dashoffset: 0; } .dev__atom { opacity: 1; } }
+</style>
+
+<script>
+  import { animate, motion } from '../../scripts/motion';
+
+  const root = document.getElementById('dev')!;
+  const cards = JSON.parse(document.getElementById('dev-data')!.textContent!) as {
+    code: string; command: string; lines: string[]; idea: string; maxHop: number; formula: string;
+  }[];
+  const pre = root.querySelector<HTMLElement>('#dev-pre')!;
+  const idea = root.querySelector<HTMLElement>('#dev-idea')!;
+  const formula = root.querySelector<HTMLElement>('#dev-formula')!;
+  const mols = [...root.querySelectorAll<SVGElement>('.dev__mol')];
+
+  const TYPE = 34; // characters a second for the command
+  const LINE = 0.3; // seconds between the lines of output
+  const IDEA = 52; // characters a second for the idea
+  let k = 0;
+  let since = 0;
+  let last = '';
+
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+  function frame(dt: number, still = false) {
+    since += dt;
+    const c = cards[k];
+    const cmdT = c.command.length / TYPE + 0.35;
+    const outT = cmdT + c.lines.length * LINE;
+    const drawT = outT + 0.4;
+    const ideaT = drawT + c.maxHop * 0.28 + 1.3;
+    const endT = ideaT + c.idea.length / IDEA + 4;
+    const t = still ? 1e9 : since;
+    const typed = Math.min(c.command.length, Math.floor(t * TYPE));
+    const shown = t < cmdT ? 0 : Math.min(c.lines.length, Math.floor((t - cmdT) / LINE) + 1);
+    const cursorOn = t < cmdT;
+    const html = `<span class="p">$</span> <span${cursorOn ? ' class="c"' : ''}>${esc(c.command.slice(0, typed))}</span>` + (shown ? '\n' + esc(c.lines.slice(0, shown).join('\n')) : '') + (!cursorOn ? '\n<span class="p">$</span> <span class="c"></span>' : '');
+    if (html !== last) { pre.innerHTML = html; last = html; }
+    mols.forEach((m, i) => { m.classList.toggle('is-on', i === k); m.classList.toggle('is-drawn', i === k && t >= drawT); });
+    formula.textContent = t >= drawT ? `${c.formula}, drawn from the coordinates` : '';
+    const n = t < ideaT ? 0 : Math.min(c.idea.length, Math.floor((t - ideaT) * IDEA));
+    idea.textContent = c.idea.slice(0, n);
+    if (!still && since > endT) { k = (k + 1) % cards.length; since = 0; last = ''; idea.textContent = ''; }
+  }
+  animate(root, (_t, dt) => frame(dt, motion.paused));
+  frame(0, true);
+</script>

@@ -1,0 +1,12 @@
+---
+// The record, the conferences, and the courses as notes, joined to the posts that tell the same events and to the previous entry of their kind,
+// between the links alone and the time axis.
+import { record, conferences, courses } from '../../data/site';
+import { posts } from '../../lib/posts';
+import { activitiesGraph } from '../../lib/scene-graphs.js';
+import GraphScene from './GraphScene.astro';
+
+const data = activitiesGraph({ record, conferences, courses, posts });
+---
+
+<GraphScene id="graph-activities" data={data} label={`${record.length} record items, ${conferences.length} conferences, and ${courses.length} courses as linked notes`} note={`${record.length} record items, ${conferences.length} conferences, and ${courses.length} courses, with the posts that tell them.`} />

@@ -1,0 +1,189 @@
+---
+// One molecule through four lenses: the structure it makes with its target, its structural formula, the graph a model reads,
+// and, at the scale of a formulation, a hundred molecules of a surfactant. Every figure on it is measured on a file (src/lib/pocket.js)
+// or read from a run (public/data/md/sls.json).
+const stages = [
+  { key: 'structure', tab: 'Structure' },
+  { key: 'chemistry', tab: 'Chemistry' },
+  { key: 'learning', tab: 'Learning' },
+  { key: 'formulation', tab: 'Formulation' },
+];
+---
+
+<div class="scene lens" id="lens">
+  <div class="lens__view">
+    <p class="lens__name" id="lens-name" aria-live="polite"><b></b> <i></i></p>
+    <img class="lens__still" src="/art/hero/pocket-2V0M.png" width="560" height="560" alt="" />
+    <canvas class="lens__canvas" id="lens-canvas" role="img" aria-label="One molecule drawn four ways: in its pocket, as a structural formula, as a graph that passes messages, and among the molecules of a surfactant."></canvas>
+  </div>
+  <div class="scene__tabs lens__steps" id="lens-steps" role="group" aria-label="Lens">
+    {stages.map((s, i) => <button type="button" data-i={i} aria-pressed={i === 0 ? 'true' : 'false'}>{s.tab}</button>)}
+  </div>
+  <p class="scene__cap" id="lens-cap" aria-live="polite"><b id="lens-title"></b> <span id="lens-text"></span> <a id="lens-link" class="scene__chip" href="/visualization/"></a></p>
+</div>
+
+<style is:global>
+  .lens { display: flex; flex-direction: column; }
+  .lens__view { position: relative; width: 100%; aspect-ratio: 1.5; }
+  .lens__canvas, .lens__still { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .lens__still { object-fit: contain; opacity: 0.9; }
+  .lens__name { position: absolute; left: 0; top: 0; z-index: 1; margin: 0; font-size: 1.1rem; line-height: 1.2; pointer-events: none; transition: opacity 0.5s; }
+  .lens__name b { font-weight: 600; }
+  .lens__name i { font-style: normal; color: var(--muted); }
+  .lens__name.is-off { opacity: 0; }
+  .lens.is-ready .lens__still { display: none; }
+  .lens__steps { margin: 0.3rem 0 0.2rem; }
+  .lens .scene__cap { min-height: 5.6rem; }
+</style>
+
+<script>
+  import { animate, motion } from '../../scripts/motion';
+  import { MolView, palette } from '../../scripts/molview';
+  import type { MDData, PocketData } from '../../scripts/molview';
+
+  const root = document.getElementById('lens')!;
+  const hero = root.closest<HTMLElement>('.hero')!;
+  const view = new MolView(root.querySelector<HTMLCanvasElement>('#lens-canvas')!);
+  const nameEl = document.getElementById('lens-name')!;
+  const stepButtons = [...root.querySelectorAll<HTMLButtonElement>('#lens-steps button')];
+  const title = document.getElementById('lens-title')!;
+  const text = document.getElementById('lens-text')!;
+  const link = document.getElementById('lens-link') as HTMLAnchorElement;
+
+  const DURATION = [8.5, 6, 8, 10]; // seconds in each lens
+  let pockets: Record<string, PocketData> | undefined;
+  let md: MDData | undefined;
+  let mdAsked = false;
+  let code = '2V0M';
+  let stage = 0;
+  let since = 0; // seconds in this lens
+  let shownMD = '';
+
+  const read = () => { view.pal = palette(hero); };
+  read();
+  document.addEventListener('themechange', () => { read(); view.draw(); });
+  const resize = () => { view.resize(); view.draw(); };
+  new ResizeObserver(resize).observe(view.canvas);
+
+  function caption() {
+    const d = pockets?.[code];
+    if (!d) return;
+    const feHref = `/visualization/fe-n/?code=${code}`;
+    let t = '', body = '', href = '', label = '';
+    if (stage === 0) {
+      t = 'Structural biology.';
+      body = `${d.name} in the pocket of ${d.target} (${code}). The ligand nitrogen that binds the iron sits ${d.iron![2].toFixed(2)} Å from it.`;
+      href = feHref; label = `Fe–N ${d.iron![2].toFixed(2)} Å`;
+    } else if (stage === 1) {
+      t = 'Medicinal chemistry.';
+      body = `The same ${d.nLigand} heavy atoms as a structural formula: ${d.formula}, ${d.flat.bonds.length} bonds, hydrogens not drawn.`;
+      href = '/dev/'; label = 'Tools';
+    } else if (stage === 2) {
+      t = 'Machine learning.';
+      body = `A graph network passes messages along the bonds. After three rounds, the nitrogen that binds the iron has heard from ${view.within(3)} of the ${d.nLigand} atoms.`;
+      href = '/validation/'; label = 'Validation reports';
+    } else {
+      const r = view.mdReadout();
+      t = 'Colloids and formulation.';
+      body = md ? `${md.molecules} molecules of sodium lauryl sulfate, coarse-grained, ${r.ns.toFixed(1)} ns into the run: the largest aggregate holds ${r.largest}.` : 'Loading the run of a hundred surfactant molecules.';
+      href = '/visualization/assembly/'; label = 'Assembly player';
+    }
+    title.textContent = t;
+    text.textContent = body;
+    link.href = href;
+    link.textContent = label;
+  }
+
+  function go(i: number) {
+    stage = i;
+    since = 0;
+    stepButtons.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === i)));
+    if (i >= 2 && !mdAsked) loadMD();
+    caption();
+    if (motion.paused) { snap(); view.draw(); }
+  }
+
+  function targets() {
+    return {
+      flat: stage === 0 ? 0 : 1,
+      protein: stage === 0 ? 1 : 0,
+      pocketA: stage === 3 ? 0 : 1,
+      mdA: stage === 3 && md ? 1 : 0,
+      contacts: stage === 0 ? 1 : 0,
+    };
+  }
+  function snap() {
+    const t = targets();
+    Object.assign(view, t);
+    view.hop = stage === 2 ? 3 : -1;
+    if (stage === 3) view.mdF = md ? md.frames.length - 1 : 0;
+  }
+
+  async function loadMD() {
+    mdAsked = true;
+    try {
+      md = (await (await fetch('/data/md/sls.json')).json()) as MDData;
+      view.setMD(md);
+      caption();
+      view.draw();
+    } catch { mdAsked = false; }
+  }
+
+  function setMolecule(c: string) {
+    code = c;
+    if (!pockets) return;
+    nameEl.classList.add('is-off');
+    setTimeout(() => {
+      nameEl.querySelector('b')!.textContent = pockets![c].name;
+      nameEl.querySelector('i')!.textContent = `${pockets![c].target}, ${c}`;
+      nameEl.classList.remove('is-off');
+    }, 380);
+    view.setPocket(pockets[c]);
+    view.pocketA = 0; // eases back in
+    caption();
+    if (motion.paused) { snap(); view.draw(); }
+  }
+  stepButtons.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.i))));
+
+  fetch('/art/hero/pockets.json')
+    .then((r) => r.json())
+    .then((all: Record<string, PocketData>) => {
+      pockets = all;
+      view.resize();
+      setMolecule(code);
+      root.classList.add('is-ready');
+      view.draw();
+      // the run of surfactant molecules is fetched once the first two lenses have been seen
+      setTimeout(() => { if (!mdAsked) loadMD(); }, 9000);
+    });
+
+  const smooth = (cur: number, to: number, dt: number) => cur + (to - cur) * (1 - Math.exp(-dt * 4.5));
+  animate(root, (_t, dt) => {
+    if (!pockets) return;
+    since += dt;
+    if (dt) {
+      view.yaw += dt * 0.19;
+      const tg = targets();
+      view.flat = smooth(view.flat, tg.flat, dt);
+      view.protein = smooth(view.protein, tg.protein, dt);
+      view.pocketA = smooth(view.pocketA, tg.pocketA, dt);
+      view.mdA = smooth(view.mdA, tg.mdA, dt);
+      view.contacts = smooth(view.contacts, tg.contacts, dt);
+      view.hop = stage === 2 ? Math.min(3, Math.max(0, (since - 1.4) / 1.6)) : -1;
+      if (stage === 3 && md) view.mdF = Math.min(md.frames.length - 1, Math.max(0, (since - 0.8) / 8) * (md.frames.length - 1));
+      if (since > DURATION[stage]) {
+        const next = (stage + 1) % 4;
+        // after the four lenses the other molecule comes in: ketoconazole, ritonavir, ketoconazole, and so on
+        if (next === 0) setMolecule(code === '2V0M' ? '3NXU' : '2V0M');
+        go(next);
+      }
+      if (stage === 3) {
+        const r = view.mdReadout();
+        const key = `${r.ns.toFixed(1)}|${r.largest}`;
+        if (key !== shownMD) { shownMD = key; caption(); }
+      }
+    }
+    view.draw();
+  });
+  (window as unknown as { __lens: unknown }).__lens = { view, go, get stage() { return stage; } };
+</script>

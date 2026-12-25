@@ -2,6 +2,8 @@
 import Base from '../layouts/Base.astro';
 import Section from '../components/Section.astro';
 import Toc from '../components/Toc.astro';
+import Hero from '../components/Hero.astro';
+import ProfileScene from '../components/scenes/ProfileScene.astro';
 import IconLinks from '../components/IconLinks.astro';
 import Location from '../components/Location.astro';
 import { person, education, employment, languages } from '../data/site';
@@ -34,12 +36,13 @@ const methods = [
 ];
 ---
 
-<Base title="Profile" description="Muhammad Talaat: computational pharmaceutics, cheminformatics, and machine learning, from drug design and ADME to the engineering of drug delivery systems.">
+<Base over title="Profile" description="Muhammad Talaat: computational pharmaceutics, cheminformatics, and machine learning, from drug design and ADME to the engineering of drug delivery systems.">
+  <Hero scheme="profile" title="Profile"><ProfileScene /></Hero>
   <div class="page page--toc">
     <div>
       <header class="profile-head">
         <div>
-          <h1>{person.name}</h1>
+          <h2 class="profile-name">{person.name}</h2>
           <p class="page__lede">{person.tagline}</p>
           <Location />
           <IconLinks />
@@ -97,6 +100,7 @@ const methods = [
 
 <style is:global>
   .profile-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); gap: 2.5rem; align-items: end; margin-bottom: 3rem; }
+  .profile-name { font-size: clamp(2.4rem, 5.4vw, 4rem); margin: 0; }
   .portrait { margin: 0; }
   .portrait img { width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 8px; display: block; }
   .portrait--light { display: none !important; }

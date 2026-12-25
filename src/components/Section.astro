@@ -6,7 +6,9 @@ interface Props {
   title: string;
   icon?: string;
 }
-const { id, title, icon } = Astro.props;
+const { id: given, title, icon } = Astro.props;
+// a section without an id gets one from its title, so that the icon row of the page can link to it
+const id = given ?? title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 ---
 
 <section class="sec" id={id}>

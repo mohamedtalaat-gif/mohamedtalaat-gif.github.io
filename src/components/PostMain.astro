@@ -17,6 +17,7 @@ const { title, date, kind, minutes, newer, older } = Astro.props;
 <div class="prose">
   <slot />
 </div>
+<slot name="after" />
 <nav class="pager" aria-label="Other posts">
   {newer && (
     <a class="pager__link pager__link--newer" href={`/blog/${newer.slug}/`} rel="prev">

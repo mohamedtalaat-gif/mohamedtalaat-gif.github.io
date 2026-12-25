@@ -1,0 +1,11 @@
+---
+// Every validation report as a ring: the lit part is the count in its headline ("x of y"), and the links join the reports whose words are closest.
+// Reports without a count are plain notes. A new report is a new ring, and its links are found from its text.
+import { reports } from '../../data/reports';
+import { reportsGraph } from '../../lib/scene-graphs.js';
+import GraphScene from './GraphScene.astro';
+
+const data = reportsGraph(reports);
+---
+
+<GraphScene id="graph-reports" data={data} label={`${reports.length} validation reports as linked notes; the ring of each shows the count in its headline`} note={`${reports.length} reports. A ring shows the count in the headline of its report: the lit part is the share counted.`} />
