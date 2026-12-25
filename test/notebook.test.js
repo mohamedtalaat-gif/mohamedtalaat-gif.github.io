@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { countFacts, looksLikeTheWebEdition, render, visibleText } from '../scripts/sync-notebook.mjs';
 
@@ -40,4 +41,14 @@ test('the post frames the page in the theme of the site, states its reading time
   assert.match(text, /at revision <a href="https:\/\/github\.com\/mohamedtalaat-gif\/CYPMode\/commit\/abcdef1234567"><code>abcdef1<\/code><\/a>, committed on 12 November 2026/);
   assert.match(text, /221,355 words, 18 parts, 143 sections, 102 figures, and 286 tables/);
   assert.doesNotMatch(text, /—/); // no em dash in the text of the site
+});
+
+test('the frame asks for the page first, shows a note only when the answer is not found, and otherwise loads as before', () => {
+  const script = readFileSync(new URL('../src/scripts/embed.js', import.meta.url), 'utf8');
+  assert.match(script, /missing = \(await fetch\(url\.href, \{ method: 'HEAD' \}\)\)\.status === 404;/);
+  // a failed request (no network, a blocked request) does not count as "not found"
+  assert.match(script, /catch \{\s*missing = false;\s*\}/);
+  assert.match(script, /\(frame\.closest\('\.nb-embed'\) \?\? frame\)\.replaceWith\(note\)/);
+  // the address of the frame is set only after the answer, so a wrong address never opens inside the page
+  assert.ok(script.indexOf('frame.src = url.href') > script.indexOf("method: 'HEAD'"));
 });
